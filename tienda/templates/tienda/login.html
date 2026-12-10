@@ -1,0 +1,35 @@
+{% extends 'tienda/base.html' %}
+{% load static %}
+
+{% block title %}Iniciar Sesión - El Sanguchón 2.0{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/panel.css' %}">{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+    <div class="auth-card">
+        <h1>🔐 Iniciar Sesión</h1>
+        <p class="sub">Ingresa a tu cuenta de El Sanguchón 2.0</p>
+
+        {% if error %}
+            <div class="error-box">{{ error }}</div>
+        {% endif %}
+
+        <form method="POST">
+            {% csrf_token %}
+            <div class="form-group">
+                <label>Correo Electrónico o Usuario</label>
+                <input type="text" name="correo" placeholder="tu@correo.com" required>
+            </div>
+            <div class="form-group">
+                <label>Contraseña</label>
+                <input type="password" name="password" placeholder="••••••" required>
+            </div>
+            <button type="submit" class="cta-button" style="width: 100%; padding: 12px;">Entrar</button>
+        </form>
+
+        <div class="auth-links">
+            ¿No tienes cuenta? <a href="{% url 'registro_usuario' %}">Regístrate gratis</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

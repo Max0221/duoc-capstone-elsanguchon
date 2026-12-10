@@ -1,0 +1,385 @@
+{% extends 'tienda/base.html' %}
+{% load static %}
+
+{% block title %}Pantalla de Cocina - El Sanguchón 2.0{% endblock %}
+
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'css/cocina.css' %}">
+{% endblock %}
+
+{% block content %}
+    <div class="kds-header">
+        <div class="kds-title">
+            <h1>👨‍🍳 Cocina en Vivo</h1>
+            <span class="badge-info" id="badge-activos">Pedidos activos: 0</span>
+            <span class="badge-info" id="badge-tiempo">⏱️ Espera: 15 min</span>
+        </div>
+
+        <div class="kds-controls" id="contenedor-selector-estado">
+            <button type="button" id="btn-estado-unico" class="btn-control btn-estado-trigger" onclick="toggleMenuEstado()">
+                <span id="punto-estado" class="punto-estado"></span>
+                <span id="texto-estado">Abierto</span>
+                <span class="flecha-estado">▼</span>
+            </button>
+
+            <div id="menu-estado-dropdown" class="estado-dropdown">
+                <div class="estado-dropdown-title">Cambiar estado del local:</div>
+                
+                <button type="button" onclick="seleccionarEstado('abierto', 0)" class="btn-estado-opcion abierto">
+                    🟢 Abierto (Recibiendo)
+                </button>
+
+                <div class="pausa-box">
+                    <div class="pausa-box-title">🟡 Pausar pedidos por:</div>
+                    <div class="pausa-grid">
+                        <button type="button" onclick="seleccionarEstado('pausado', 5)" class="btn-pausa-min">5 min</button>
+                        <button type="button" onclick="seleccionarEstado('pausado', 10)" class="btn-pausa-min">10 min</button>
+                        <button type="button" onclick="seleccionarEstado('pausado', 20)" class="btn-pausa-min">20 min</button>
+                        <button type="button" onclick="seleccionarEstado('pausado', 30)" class="btn-pausa-min">30 min</button>
+                    </div>
+                    <button type="button" onclick="seleccionarEstado('pausado', 0)" class="btn-pausa-manual">
+                        Manual (hasta que yo cambie)
+                    </button>
+                </div>
+
+                <button type="button" onclick="seleccionarEstado('cerrado', 0)" class="btn-estado-opcion cerrado">
+                    🔴 Cerrado (Fin de turno)
+                </button>
+            </div>
+
+            <button type="button" class="btn-control btn-horarios" onclick="abrirModalTiempos()">
+                ⚙️ Horario y Tiempos
+            </button>
+        </div>
+    </div>
+
+    <section class="kds-grid" id="contenedor-pedidos">
+        <div class="empty-screen">Cargando comandas de cocina...</div>
+    </section>
+
+    <!-- MODAL DE AJUSTE DE HORARIO, TIEMPOS Y CAPACIDAD -->
+    <div class="modal-bg" id="modalTiempos">
+        <div class="modal-card">
+            <h3>⚙️ Horario de Atención y Tiempos</h3>
+            
+            <label class="modal-checkbox-label">
+                <input type="checkbox" id="cfg-usar-horario"> Activar apertura/cierre automático por horario
+            </label>
+
+            <div class="modal-time-grid">
+                <div>
+                    <label>Hora Apertura:</label>
+                    <input type="time" id="cfg-apertura" value="12:00">
+                </div>
+                <div>
+                    <label>Hora Cierre:</label>
+                    <input type="time" id="cfg-cierre" value="23:30">
+                </div>
+            </div>
+
+            <label>Tiempo base de preparación (minutos):</label>
+            <input type="number" id="cfg-base" value="15" min="1">
+
+            <label>Cada cuántos pedidos sumar tiempo (Lote):</label>
+            <input type="number" id="cfg-lote" value="3" min="1">
+
+            <label>Minutos extra por cada lote:</label>
+            <input type="number" id="cfg-extra" value="5" min="0">
+
+            <label>Máximo de pedidos activos (Auto-pausa):</label>
+            <input type="number" id="cfg-max" value="10" min="1">
+
+            <div class="modal-footer-actions">
+                <button type="button" class="btn-control btn-modal-cancel" onclick="cerrarModalTiempos()">Cancelar</button>
+                <button type="button" class="btn-control btn-modal-save" onclick="guardarConfiguracion()">💾 Guardar</button>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+    <script>
+        let idsConocidos = new Set();
+        let primeraCarga = true;
+        let configCache = {};
+
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+
+        function sonarTimbreNuevoPedido() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(880, ctx.currentTime);
+                osc.frequency.setValueAtTime(1100, ctx.currentTime + 0.15);
+                gain.gain.setValueAtTime(0.25, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.5);
+            } catch (e) {}
+        }
+
+        function formatearCronometro(msTranscurridos) {
+            const totalSeg = Math.max(0, Math.floor(msTranscurridos / 1000));
+            const horas = Math.floor(totalSeg / 3600);
+            const mins = Math.floor((totalSeg % 3600) / 60);
+            const segs = totalSeg % 60;
+            const mm = String(mins).padStart(2, '0');
+            const ss = String(segs).padStart(2, '0');
+            return horas > 0 ? `${horas}:${mm}:${ss}` : `${mm}:${ss}`;
+        }
+
+        function actualizarCronometrosEnVivo() {
+            const ahora = Date.now();
+            document.querySelectorAll('.ticket-card').forEach(card => {
+                const inicio = parseInt(card.dataset.inicio, 10);
+                const estimadoMin = parseInt(card.dataset.estimado || '15', 10);
+                if (!inicio) return;
+
+                const transcurridoMs = ahora - inicio;
+                const transcurridoMin = transcurridoMs / 60000;
+
+                const reloj = card.querySelector('.ticket-cronometro');
+                if (reloj) {
+                    reloj.innerText = `⏱️ ${formatearCronometro(transcurridoMs)}`;
+                }
+
+                const header = card.querySelector('.ticket-header');
+                if (transcurridoMin >= estimadoMin) {
+                    card.style.borderColor = '#e63946';
+                    if (header) header.style.backgroundColor = '#e63946';
+                } else if (transcurridoMin >= estimadoMin * 0.7) {
+                    card.style.borderColor = '#f4a261';
+                    if (header) header.style.backgroundColor = '#d97706';
+                } else {
+                    card.style.borderColor = '#2a9d8f';
+                    if (header) header.style.backgroundColor = '#2a9d8f';
+                }
+            });
+        }
+
+        function toggleMenuEstado() {
+            const menu = document.getElementById('menu-estado-dropdown');
+            if (!menu) return;
+            menu.style.display = (menu.style.display === 'none' || menu.style.display === '') ? 'block' : 'none';
+        }
+
+        document.addEventListener('click', (e) => {
+            const contenedor = document.getElementById('contenedor-selector-estado');
+            const menu = document.getElementById('menu-estado-dropdown');
+            if (contenedor && menu && !contenedor.contains(e.target)) {
+                menu.style.display = 'none';
+            }
+        });
+
+        function actualizarBarraEstado(estado) {
+            if (!estado) return;
+            configCache = estado;
+
+            const badgeActivos = document.getElementById('badge-activos');
+            const badgeTiempo = document.getElementById('badge-tiempo');
+            if (badgeActivos) badgeActivos.innerText = `Pedidos activos: ${estado.activos}`;
+            if (badgeTiempo) badgeTiempo.innerText = `⏱️ Espera: ${estado.tiempo_estimado} min`;
+
+            const btn = document.getElementById('btn-estado-unico');
+            const punto = document.getElementById('punto-estado');
+            const texto = document.getElementById('texto-estado');
+            if (!btn || !punto || !texto) return;
+
+            if (estado.estado_final === 'abierto') {
+                btn.style.borderColor = '#2a9d8f';
+                punto.style.background = '#2a9d8f';
+                punto.style.boxShadow = '0 0 10px #2a9d8f';
+                texto.innerText = 'Abierto';
+            } else if (estado.estado_final === 'pausado') {
+                btn.style.borderColor = '#ffb703';
+                punto.style.background = '#ffb703';
+                punto.style.boxShadow = '0 0 10px #ffb703';
+                texto.innerText = estado.hora_reanudacion ? `Pausado (hasta ${estado.hora_reanudacion})` : 'Pausado (Manual)';
+            } else {
+                btn.style.borderColor = '#e63946';
+                punto.style.background = '#e63946';
+                punto.style.boxShadow = '0 0 10px #e63946';
+                texto.innerText = 'Cerrado';
+            }
+        }
+
+        async function cargarPedidos() {
+            try {
+                const res = await fetch('/api/pedidos/');
+                const data = await res.json();
+                const pedidos = data.pedidos || [];
+
+                actualizarBarraEstado(data.estado_local);
+
+                const contenedor = document.getElementById('contenedor-pedidos');
+                if (!contenedor) return;
+
+                let hayNuevo = false;
+                pedidos.forEach(p => {
+                    if (!idsConocidos.has(p.id)) {
+                        idsConocidos.add(p.id);
+                        if (!primeraCarga) hayNuevo = true;
+                    }
+                });
+
+                if (hayNuevo) {
+                    sonarTimbreNuevoPedido();
+                }
+                primeraCarga = false;
+
+                if (pedidos.length === 0) {
+                    contenedor.innerHTML = '<div class="empty-screen">✨ No hay pedidos pendientes en cocina. Todo al día.</div>';
+                    return;
+                }
+
+                const ahora = Date.now();
+                contenedor.innerHTML = pedidos.map(p => {
+                    const inicioMs = p.timestamp_creacion || ahora;
+                    const estimado = p.tiempo_estimado || 15;
+                    const tiempoInicial = formatearCronometro(ahora - inicioMs);
+
+                    const listaProductos = p.productos.map(item => `
+                        <div class="producto-item">
+                            <span class="producto-cant">${item.cantidad}x</span>
+                            <span>${item.nombre}</span>
+                        </div>
+                    `).join('');
+
+                    const bloqueComentario = p.comentarios && p.comentarios.trim() !== ''
+                        ? `<div class="comentario-box">📝 NOTA: ${p.comentarios}</div>`
+                        : '';
+
+                    return `
+                        <article class="ticket-card" id="ticket-${p.id}" data-inicio="${inicioMs}" data-estimado="${estimado}">
+                            <div class="ticket-header">
+                                <span class="ticket-numero">Orden #${p.numero_orden || p.id}</span>
+                                <div class="ticket-cronometro-box">
+                                    <div class="ticket-cronometro">⏱️ ${tiempoInicial}</div>
+                                    <div class="ticket-meta">Entró ${p.hora} • Meta ${estimado}m</div>
+                                </div>
+                            </div>
+                            <div class="ticket-body">
+                                ${listaProductos}
+                                ${bloqueComentario}
+                            </div>
+                            <div class="ticket-footer">
+                                <button type="button" class="btn-completar" onclick="completarPedido(${p.id})">
+                                    ✅ LISTO / ENTREGADO
+                                </button>
+                            </div>
+                        </article>
+                    `;
+                }).join('');
+
+                actualizarCronometrosEnVivo();
+            } catch (err) {
+                console.error('Error actualizando cocina:', err);
+            }
+        }
+
+        async function completarPedido(id) {
+            try {
+                const res = await fetch(`/api/pedidos/${id}/estado/`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCookie('csrftoken')
+                    },
+                    body: JSON.stringify({ estado: 'completado', nuevo_estado: 'completado' })
+                });
+                if (res.ok) {
+                    idsConocidos.delete(id);
+                    const tarjeta = document.getElementById(`ticket-${id}`);
+                    if (tarjeta) tarjeta.remove();
+                    cargarPedidos();
+                }
+            } catch (err) {
+                console.error('Error al completar pedido:', err);
+            }
+        }
+
+        async function seleccionarEstado(nuevoEstado, minutosPausa) {
+            const menu = document.getElementById('menu-estado-dropdown');
+            if (menu) menu.style.display = 'none';
+
+            await fetch('/api/configuracion-local/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify({ 
+                    estado_manual: nuevoEstado,
+                    minutos_pausa: minutosPausa
+                })
+            });
+            cargarPedidos();
+        }
+
+        function abrirModalTiempos() {
+            const modal = document.getElementById('modalTiempos');
+            if (!modal) return;
+
+            if (configCache && Object.keys(configCache).length > 0) {
+                document.getElementById('cfg-usar-horario').checked = Boolean(configCache.usar_horario);
+                if (configCache.hora_apertura) document.getElementById('cfg-apertura').value = configCache.hora_apertura;
+                if (configCache.hora_cierre) document.getElementById('cfg-cierre').value = configCache.hora_cierre;
+                if (configCache.tiempo_base_minutos !== undefined) document.getElementById('cfg-base').value = configCache.tiempo_base_minutos;
+                if (configCache.pedidos_por_lote !== undefined) document.getElementById('cfg-lote').value = configCache.pedidos_por_lote;
+                if (configCache.minutos_extra_lote !== undefined) document.getElementById('cfg-extra').value = configCache.minutos_extra_lote;
+                if (configCache.max_pedidos_activos !== undefined) document.getElementById('cfg-max').value = configCache.max_pedidos_activos;
+            }
+            modal.style.display = 'flex';
+        }
+
+        function cerrarModalTiempos() {
+            const modal = document.getElementById('modalTiempos');
+            if (modal) modal.style.display = 'none';
+        }
+
+        async function guardarConfiguracion() {
+            const payload = {
+                usar_horario: document.getElementById('cfg-usar-horario').checked,
+                hora_apertura: document.getElementById('cfg-apertura').value,
+                hora_cierre: document.getElementById('cfg-cierre').value,
+                tiempo_base_minutos: document.getElementById('cfg-base').value,
+                pedidos_por_lote: document.getElementById('cfg-lote').value,
+                minutos_extra_lote: document.getElementById('cfg-extra').value,
+                max_pedidos_activos: document.getElementById('cfg-max').value
+            };
+
+            await fetch('/api/configuracion-local/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify(payload)
+            });
+
+            cerrarModalTiempos();
+            cargarPedidos();
+        }
+
+        cargarPedidos();
+        setInterval(cargarPedidos, 4000);
+        setInterval(actualizarCronometrosEnVivo, 1000);
+    </script>
+{% endblock %}

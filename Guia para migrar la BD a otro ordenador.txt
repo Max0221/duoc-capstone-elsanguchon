@@ -1,0 +1,67 @@
+======================================================================
+     GUÍA PASO A PASO: MIGRACIÓN Y PUESTA EN MARCHA DEL PROYECTO
+======================================================================
+
+----------------------------------------------------------------------
+PASO 1: EXPORTAR E IMPORTAR LA BASE DE DATOS (MySQL / XAMPP)
+----------------------------------------------------------------------
+
+A. En el computador de ORIGEN (Exportar):
+   1. Abre tu navegador e ingresa a: http://localhost/phpmyadmin/
+   2. En la columna izquierda, selecciona tu base de datos (ej. "elsanguchon").
+   3. Haz clic en la pestaña "Exportar" en el menú superior.
+   4. Elige el método "Rápido" (formato SQL) y haz clic en "Exportar".
+   5. Guardar el archivo descargado ("elsanguchon.sql").
+
+B. En el computador de DESTINO (Importar):
+   1. Inicia XAMPP y activa los módulos de "Apache" y "MySQL".
+   2. Entra a: http://localhost/phpmyadmin/
+   3. Haz clic en "Nueva" (menú izquierdo) y crea una base de datos con el mismo nombre.
+   4. Selecciona la base de datos creada y ve a la pestaña "Importar".
+   5. Selecciona el archivo ".sql" exportado anteriormente y haz clic en "Importar".
+
+
+----------------------------------------------------------------------
+PASO 2: EJECUCIÓN EN TERMINAL (En el computador de DESTINO)
+----------------------------------------------------------------------
+
+Abre la terminal (PowerShell o CMD) dentro de la carpeta del proyecto y ejecuta:
+
+1. Crear el entorno virtual de Python:
+   python -m venv venv
+
+2. Activar el entorno virtual:
+   - En Windows (PowerShell):
+     .\venv\Scripts\activate
+
+   * NOTA: Si PowerShell da error de permisos, ejecuta primero esto y luego activa:
+     Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process
+
+3. Instalar las librerías necesarias:
+   python -m pip install --upgrade pip
+   pip install django mysqlclient google-genai
+
+4. Verificar la configuración de la BD en "elsanguchon/settings.py":
+   DATABASES = {
+       'default': {
+           'ENGINE': 'django.db.backends.mysql',
+           'NAME': 'elsanguchon',       # Nombre de tu BD
+           'USER': 'root',              # Usuario por defecto de XAMPP
+           'PASSWORD': '',              # Tu contraseña de MySQL
+           'HOST': '127.0.0.1',
+           'PORT': '3306',
+       }
+   }
+
+5. Sincronizar y aplicar migraciones:
+   python manage.py migrate
+
+6. (Opcional) Crear usuario Administrador para entrar a /admin/:
+   python manage.py createsuperuser
+
+7. Iniciar el servidor local:
+   python manage.py runserver
+
+----------------------------------------------------------------------
+¡LISTO! Ingresa a http://127.0.0.1:8000/ en tu navegador web.
+======================================================================

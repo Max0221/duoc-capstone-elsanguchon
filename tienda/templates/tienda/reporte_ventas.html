@@ -1,0 +1,146 @@
+{% extends 'tienda/base.html' %}
+{% load static %}
+
+{% block title %}Reporte de Ventas - El Sanguchón 2.0{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/panel.css' %}">{% endblock %}
+
+{% block content %}
+<div class="panel-container">
+    <div class="panel-header-bar">
+        <h1>📊 Reporte de Ventas y Cierre de Caja</h1>
+        <div class="panel-actions">
+            <a href="{% url 'exportar_reporte_excel' %}?desde={{ fecha_inicio }}&hasta={{ fecha_fin }}" class="btn-panel btn-panel-primary">📥 Descargar Excel</a>
+            <button type="button" onclick="window.print()" class="btn-panel btn-panel-gold">🖨️ Imprimir Cierre</button>
+        </div>
+    </div>
+
+    <form method="GET" class="filter-card" id="form-filtros">
+        <div class="filter-group">
+            <div>
+                <label>Desde:</label>
+                <input type="date" name="desde" id="input-desde" value="{{ fecha_inicio }}">
+            </div>
+            <div>
+                <label>Hasta:</label>
+                <input type="date" name="hasta" id="input-hasta" value="{{ fecha_fin }}">
+            </div>
+            <button type="submit" class="btn-panel btn-panel-primary">🔍 Filtrar</button>
+        </div>
+
+        <div class="filter-group">
+            <button type="button" class="btn-panel" onclick="filtrarRapido(0)">Hoy</button>
+            <button type="button" class="btn-panel" onclick="filtrarRapido(1)">Ayer</button>
+            <button type="button" class="btn-panel" onclick="filtrarRapido(7)">Últimos 7 días</button>
+        </div>
+    </form>
+
+    <div class="kpi-grid">
+        <div class="kpi-card gold">
+            <div class="kpi-label">Total Recaudado</div>
+            <div class="kpi-value">${{ total_recaudado }}</div>
+            <div class="kpi-sub">Pagos aprobados en el período</div>
+        </div>
+        <div class="kpi-card green">
+            <div class="kpi-label">Pedidos Totales</div>
+            <div class="kpi-value">{{ cantidad_pedidos }}</div>
+            <div class="kpi-sub">{{ pedidos_completados }} entregados • {{ pedidos_en_curso }} en cocina</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Ticket Promedio</div>
+            <div class="kpi-value">${{ ticket_promedio }}</div>
+            <div class="kpi-sub">Promedio por orden</div>
+        </div>
+    </div>
+
+    <div class="section-grid">
+        <section class="panel-box">
+            <h2>🏆 Productos Más Vendidos</h2>
+            {% if ranking_productos %}
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Producto</th>
+                        <th style="text-align: center;">Unid.</th>
+                        <th style="text-align: right;">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for prod in ranking_productos %}
+                    <tr>
+                        <td><strong>{{ prod.nombre }}</strong></td>
+                        <td style="text-align: center;">{{ prod.cantidad }}</td>
+                        <td style="text-align: right;">${{ prod.ingresos }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p style="color: var(--text-muted);">No hay ventas registradas en este rango de fechas.</p>
+            {% endif %}
+        </section>
+
+        <section class="panel-box">
+            <h2>🧾 Detalle de Órdenes ({{ fecha_inicio }} al {{ fecha_fin }})</h2>
+            {% if pedidos %}
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Orden</th>
+                        <th>Fecha</th>
+                        <th>Hora</th>
+                        <th>Detalle</th>
+                        <th>Estado</th>
+                        <th style="text-align: right;">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in pedidos %}
+                    <tr>
+                        <td>
+                            <strong>#{{ p.numero_orden }}</strong><br>
+                            <span style="font-size: 0.78rem; color: var(--text-muted);">{{ p.correo }}</span>
+                        </td>
+                        <td>{{ p.fecha }}</td>
+                        <td>{{ p.hora }}</td>
+                        <td>
+                            {% for item in p.items %}
+                                <div>{{ item.cantidad }}x {{ item.nombre }}</div>
+                            {% endfor %}
+                        </td>
+                        <td>
+                            <span class="badge-pill {% if p.estado_raw == 'completado' or p.estado_raw == 'listo' %}badge-ok{% else %}badge-warn{% endif %}">
+                                {{ p.estado }}
+                            </span>
+                        </td>
+                        <td style="text-align: right;"><strong>${{ p.total }}</strong></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p style="color: var(--text-muted);">No se encontraron pedidos pagados para estas fechas.</p>
+            {% endif %}
+        </section>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function formatearFechaLocal(fecha) {
+        const y = fecha.getFullYear();
+        const m = String(fecha.getMonth() + 1).padStart(2, '0');
+        const d = String(fecha.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+
+    function filtrarRapido(diasAtras) {
+        const hoy = new Date();
+        const inicio = new Date();
+        inicio.setDate(hoy.getDate() - diasAtras);
+        document.getElementById('input-desde').value = formatearFechaLocal(inicio);
+        document.getElementById('input-hasta').value = (diasAtras === 1) ? formatearFechaLocal(inicio) : formatearFechaLocal(hoy);
+        document.getElementById('form-filtros').submit();
+    }
+</script>
+{% endblock %}

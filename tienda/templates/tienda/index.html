@@ -1,0 +1,185 @@
+{% extends 'tienda/base.html' %}
+{% load static %}
+
+{% block title %}El Sanguchón 2.0 - Inicio{% endblock %}
+
+{% block nav_cart %}
+    <button class="cart-btn">🛒 Carrito (0)</button>
+{% endblock %}
+
+{% block content %}
+    <!-- BARRA DE ESTADO DEL LOCAL (VISIBLE DEBAJO DEL NAVBAR) -->
+    {% if estado_local.estado_final == 'cerrado' %}
+    <div class="status-banner cerrado">
+        🔴 El local actualmente está cerrado. Vuelve a abrir a las {{ estado_local.hora_apertura }} hrs (Horario: {{ estado_local.hora_apertura }} - {{ estado_local.hora_cierre }}).
+    </div>
+    {% elif estado_local.estado_final == 'pausado' %}
+    <div class="status-banner pausado">
+        🟡 El local dejó de tomar pedidos temporalmente por alta demanda.
+        {% if estado_local.hora_reanudacion %}
+            Reanudamos a las <strong>{{ estado_local.hora_reanudacion }} hrs</strong>.
+        {% else %}
+            Intenta nuevamente en unos minutos.
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- SECCIÓN PRINCIPAL (HERO) -->
+    <section id="inicio" class="hero">
+        <div class="hero-content">
+            <h1>El sabor de siempre, a la velocidad de hoy</h1>
+            <p>Pide tus completos y sándwiches favoritos con la ayuda de nuestro asistente inteligente.</p>
+            <button class="cta-button" onclick="document.getElementById('menu').scrollIntoView({behavior: 'smooth'})">Ver Menú Completo</button>
+        </div>
+    </section>
+    
+<!-- SECCIÓN DE PROMOCIONES (CARRUSEL DINÁMICO DESDE BD) -->
+    {% if promociones %}
+    <section id="promociones" class="carousel-section">
+        <h2 class="section-title">Promociones Destacadas</h2>
+        <div class="carousel-container">
+            <div class="carousel-track">
+                {% for promo in promociones %}
+                <div class="carousel-slide">
+                    {% if promo.imagen %}
+                        <img src="{{ promo.imagen.url }}" alt="{{ promo.nombre }}">
+                    {% else %}
+                        <div class="promo-no-img promo-no-img--carousel">
+                            <span class="promo-no-img-icon">🖼️</span>
+                            <span class="promo-no-img-text">Sin imagen</span>
+                        </div>
+                    {% endif %}
+                    <div class="slide-caption">
+                        <h3>{{ promo.nombre }} — ${{ promo.precio }}</h3>
+                        {% if promo.descripcion %}
+                            <p>{{ promo.descripcion }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            <button type="button" class="carousel-btn prev-btn" aria-label="Promoción anterior">❮</button>
+            <button type="button" class="carousel-btn next-btn" aria-label="Siguiente promoción">❯</button>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- CONTENEDOR PRINCIPAL DEL MENÚ DINÁMICO -->
+    <div id="menu">
+
+        <!-- BARRA DE ACCESO RÁPIDO POR CATEGORÍAS -->
+        <div class="category-pills">
+            {% if promociones %}
+                <a href="#promos-directas" class="cat-pill promo">🔥 Promociones</a>
+            {% endif %}
+            {% for categoria in categorias %}
+                {% if categoria.productos.all %}
+                    <a href="#cat-{{ categoria.id }}" class="cat-pill">{{ categoria.nombre }}</a>
+                {% endif %}
+            {% endfor %}
+        </div>
+
+        <!-- SECCIÓN DIRECTA DE PROMOCIONES -->
+        {% if promociones %}
+        <section id="promos-directas" class="catalog">
+            <h2 class="section-title">🔥 Promociones Imperdibles</h2>
+            <div class="grid">
+                {% for promo in promociones %}
+                <article class="product-card promo-card">
+                    {% if promo.imagen %}
+                        <img src="{{ promo.imagen.url }}" alt="{{ promo.nombre }}">
+                    {% else %}
+                        <img src="https://via.placeholder.com/500x300/18181c/ffb703?text=PROMO" alt="{{ promo.nombre }}">
+                    {% endif %}
+                    <h3>{{ promo.nombre }}</h3>
+                    <p>
+                        {% for item in promo.productos.all %}
+                            - {{ item.nombre }}<br>
+                        {% endfor %}
+                        {{ promo.descripcion|default_if_none:"" }}
+                    </p>
+                    <span class="price">${{ promo.precio }}</span>
+                    <button class="add-btn" onclick="agregarAlCarrito('promo-{{ promo.id }}', '{{ promo.nombre|escapejs }}', {{ promo.precio }})">Añadir Promo</button>
+                </article>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
+        <!-- SECCIONES POR CATEGORÍA -->
+        {% for categoria in categorias %}
+            {% if categoria.productos.all %}
+            <section id="cat-{{ categoria.id }}" class="catalog">
+                <h2 class="section-title">{{ categoria.nombre }}</h2>
+                <div class="grid">
+                    {% for producto in categoria.productos.all %}
+                        {% if producto.disponible %}
+                        <article class="product-card">
+                            {% if producto.imagen %}
+                                <img src="{{ producto.imagen.url }}" alt="{{ producto.nombre }}">
+                            {% else %}
+                                <img src="https://via.placeholder.com/500x300/18181c/ffffff?text=Sin+Imagen" alt="Sin Imagen">
+                            {% endif %}
+                            <h3>{{ producto.nombre }}</h3>
+                            <p>{{ producto.descripcion }}</p>
+                            <span class="price">${{ producto.precio }}</span>
+                            <button class="add-btn" onclick="agregarAlCarrito({{ producto.id }}, '{{ producto.nombre|escapejs }}', {{ producto.precio }})">Añadir al carrito</button>
+                        </article>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            </section>
+            {% endif %}
+        {% endfor %}
+
+    </div>
+
+    <!-- ASISTENTE VIRTUAL INTELIGENTE (CHATBOT FLOTANTE) -->
+    <aside class="chatbot-container" id="chatbot">
+        <div class="chatbot-header" id="chatbotHeader">
+            <span>🤖 Asistente de Pedidos</span>
+            <button class="chatbot-toggle-btn" id="chatbotToggleBtn" title="Minimizar">−</button>
+        </div>
+        <div class="chatbot-body">
+            <p class="bot-msg">¡Hola! ¿Qué te gustaría pedir hoy? Te recomiendo nuestro Completo Italiano.</p>
+        </div>
+        <div class="chatbot-input">
+            <input type="text" placeholder="Escribe tu pedido aquí...">
+            <button>➔</button>
+        </div>
+    </aside>
+
+    <!-- MENÚ LATERAL DEL CARRITO -->
+    <div id="cart-overlay" class="cart-overlay"></div>
+    <aside id="cart-sidebar" class="cart-sidebar">
+        <div class="cart-header">
+            <h2>🛒 Tu Pedido</h2>
+            <button id="close-cart-btn" class="close-btn">✖</button>
+        </div>
+        <div id="cart-items" class="cart-items"></div>
+        <div class="cart-footer">
+            {% if estado_local.estado_final == 'abierto' %}
+                <div class="cart-status-box">
+                    🟢 Local Abierto • Tiempo estimado: <strong>{{ estado_local.tiempo_estimado }} min</strong>
+                </div>
+                <input type="email" id="cart-correo" class="cart-input" value="{% if user.is_authenticated %}{{ user.email }}{% endif %}" placeholder="Tu correo para enviarte el N° de orden (Ej: cliente@gmail.com)" required>
+                <textarea id="cart-comentarios" class="cart-input" rows="2" placeholder="Comentarios para cocina (Ej: Sin cebolla, mayo aparte...)"></textarea>
+                <h3>Total: <span id="cart-total-price">$0</span></h3>
+                <button id="btn-pagar" class="checkout-btn tu-clase-css-actual" onclick="pagarPedido()">Pagar Pedido</button>
+            {% elif estado_local.estado_final == 'pausado' %}
+                <div class="cart-alert pausado">
+                    🟡 El local dejó de tomar pedidos temporalmente. Por favor espera unos minutos.
+                </div>
+            {% else %}
+                <div class="cart-alert cerrado">
+                    🔴 El local actualmente está cerrado.<br>Vuelve a abrir a las {{ estado_local.hora_apertura }} hrs.
+                </div>
+            {% endif %}
+        </div>
+    </aside>
+{% endblock %}
+
+{% block extra_js %}
+    <script src="{% static 'js/script.js' %}"></script>
+    <script src="{% static 'js/productos.js' %}"></script>
+{% endblock %}

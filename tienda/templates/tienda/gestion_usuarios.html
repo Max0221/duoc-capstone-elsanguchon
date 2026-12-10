@@ -1,0 +1,70 @@
+{% extends 'tienda/base.html' %}
+{% load static %}
+
+{% block title %}Usuarios y Roles - El Sanguchón 2.0{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/panel.css' %}">{% endblock %}
+
+{% block content %}
+<div class="panel-container">
+    <div class="panel-header-bar">
+        <h1>👥 Usuarios Registrados y Roles ({{ total_usuarios }})</h1>
+        <span class="user-pill">Admins activos: {{ total_admins }}</span>
+    </div>
+
+    <div class="panel-box">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>Correo / Usuario</th>
+                    <th>Registro</th>
+                    <th>Rol Actual</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in usuarios %}
+                <tr>
+                    <td><strong>{{ u.first_name|default:u.username }}</strong></td>
+                    <td>{{ u.email|default:u.username }}</td>
+                    <td>{{ u.date_joined|date:"d/m/Y H:i" }}</td>
+                    <td>
+                        {% if u.is_staff %}
+                            <span class="badge-pill badge-warn">👑 Admin</span>
+                        {% else %}
+                            <span class="badge-pill badge-ok">👤 Cliente</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if u.is_active %}
+                            <span style="color: #2a9d8f; font-weight: bold;">Activo</span>
+                        {% else %}
+                            <span class="badge-pill badge-danger">Bloqueado</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if u.id == request.user.id %}
+                            <span style="color: var(--text-muted); font-size: 0.85rem;">(Tu cuenta actual)</span>
+                        {% else %}
+                            <form method="POST" action="{% url 'toggle_admin_usuario' u.id %}" style="display: inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-panel btn-panel-gold">
+                                    {% if u.is_staff %}Quitar Admin{% else %}Hacer Admin{% endif %}
+                                </button>
+                            </form>
+                            <form method="POST" action="{% url 'toggle_activo_usuario' u.id %}" style="display: inline; margin-left: 6px;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-panel">
+                                    {% if u.is_active %}Bloquear{% else %}Activar{% endif %}
+                                </button>
+                            </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

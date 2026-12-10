@@ -1,0 +1,393 @@
+/* =======================================================
+   ESTILOS EXCLUSIVOS GESTIÓN DE MENÚ Y PROMOS (admin_menu.css)
+   Usa las variables globales de style.css
+   ======================================================= */
+
+.admin-menu-layout {
+    max-width: 1280px;
+    margin: 35px auto;
+    display: grid;
+    grid-template-columns: minmax(0, 2.1fr) minmax(320px, 1fr);
+    gap: 28px;
+    padding: 0 22px;
+    align-items: start;
+}
+
+/* Columna derecha sticky para formularios en escritorio */
+.admin-menu-layout > div:last-child {
+    position: sticky;
+    top: 24px;
+}
+
+.admin-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    margin-bottom: 24px;
+    overflow-x: auto;
+}
+
+.admin-card:last-child {
+    margin-bottom: 0;
+}
+
+.admin-card h3 {
+    margin-top: 0;
+    padding-bottom: 12px;
+    margin-bottom: 18px;
+    border-bottom: 2px solid var(--accent-color);
+    color: var(--accent-color);
+    font-size: 1.15rem;
+}
+
+/* Formularios */
+.admin-field {
+    margin-bottom: 15px;
+}
+
+.admin-field label {
+    display: block;
+    font-weight: 600;
+    font-size: 0.88rem;
+    color: var(--text-light);
+    margin-bottom: 6px;
+}
+
+.admin-input,
+.admin-select {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-dark);
+    color: var(--text-light);
+    font-family: inherit;
+    font-size: 0.94rem;
+    box-sizing: border-box;
+    transition: border-color 0.2s;
+}
+
+.admin-input:focus,
+.admin-select:focus {
+    outline: none;
+    border-color: var(--accent-color);
+}
+
+.admin-file-input {
+    width: 100%;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+/* Cuadrito de productos en promociones con scroll interno */
+.promo-products-checklist {
+    max-height: 170px;
+    overflow-y: auto;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: var(--bg-dark);
+}
+
+.promo-check-item {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 7px;
+    font-weight: normal !important;
+    cursor: pointer;
+    color: var(--text-light);
+}
+
+.promo-check-item:last-child {
+    margin-bottom: 0;
+}
+
+.promo-products-checklist::-webkit-scrollbar {
+    width: 6px;
+}
+
+.promo-products-checklist::-webkit-scrollbar-thumb {
+    background: var(--border-color);
+    border-radius: 6px;
+}
+
+/* Botones de formulario */
+.btn-admin-submit {
+    width: 100%;
+    border: none;
+    padding: 12px;
+    border-radius: 10px;
+    font-weight: bold;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: opacity 0.2s;
+}
+
+.btn-admin-submit:hover {
+    opacity: 0.9;
+}
+
+.btn-submit-red {
+    background-color: var(--primary-color);
+    color: #ffffff;
+}
+
+.btn-submit-gold {
+    background-color: var(--accent-color);
+    color: #121215;
+}
+
+.btn-submit-teal {
+    background-color: #2a9d8f;
+    color: #ffffff;
+}
+
+/* Tablas */
+.admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 0.92rem;
+}
+
+.admin-table th,
+.admin-table td {
+    padding: 12px 10px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.admin-table th {
+    color: var(--accent-color);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.row-hidden {
+    opacity: 0.55;
+    background-color: rgba(255, 255, 255, 0.02);
+}
+
+.thumb-img {
+    width: 64px;
+    height: 44px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+}
+
+.promo-subitems {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    font-weight: normal;
+    margin-top: 4px;
+}
+
+.hidden-tag {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--primary-color);
+    font-weight: bold;
+    margin-top: 3px;
+}
+
+.cat-badge {
+    background: var(--bg-dark);
+    border: 1px solid var(--border-color);
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--accent-color);
+}
+
+.cat-unassigned {
+    color: var(--primary-color);
+    font-weight: bold;
+    font-size: 0.82rem;
+}
+
+.price-cell {
+    font-weight: bold;
+    color: var(--accent-color);
+}
+
+.price-cell-teal {
+    font-weight: bold;
+    color: #2a9d8f;
+}
+
+/* Acciones en tabla */
+.action-group {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.btn-table {
+    padding: 6px 11px;
+    border-radius: 6px;
+    text-decoration: none;
+    font-weight: bold;
+    font-size: 0.82rem;
+    border: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: opacity 0.2s;
+}
+
+.btn-table:hover {
+    opacity: 0.88;
+}
+
+.btn-visible {
+    background-color: #2a9d8f;
+    color: #ffffff;
+}
+
+.btn-hidden {
+    background-color: #495057;
+    color: #ffffff;
+}
+
+.btn-edit {
+    background-color: var(--accent-color);
+    color: #121215;
+}
+
+.btn-delete {
+    background-color: var(--primary-color);
+    color: #ffffff;
+}
+
+.empty-cell {
+    padding: 20px;
+    text-align: center;
+    color: var(--text-muted);
+}
+
+/* Modal Editar Producto */
+.modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(4px);
+    z-index: 9999;
+    justify-content: center;
+    align-items: center;
+}
+
+.modal-box {
+    background: var(--bg-card);
+    border: 1px solid var(--accent-color);
+    border-radius: 16px;
+    padding: 26px;
+    width: 90%;
+    max-width: 460px;
+    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.7);
+}
+
+.modal-box h3 {
+    margin-top: 0;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--accent-color);
+    color: var(--accent-color);
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+/* =======================================================
+   RESPONSIVO GESTIÓN DE MENÚ (TABLETS Y CELULARES)
+   ======================================================= */
+@media (max-width: 960px) {
+    .admin-menu-layout {
+        grid-template-columns: 1fr;
+        gap: 20px;
+        margin: 24px auto;
+    }
+
+    .admin-menu-layout > div:last-child {
+        position: static;
+    }
+}
+
+@media (max-width: 600px) {
+    .admin-menu-layout {
+        padding: 0 12px;
+        margin: 18px auto;
+    }
+
+    .admin-card {
+        padding: 16px;
+        border-radius: 12px;
+    }
+
+    .admin-table {
+        min-width: 560px;
+    }
+
+    .modal-box {
+        padding: 20px 16px;
+        width: 94%;
+    }
+}
+
+.promo-no-img {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: var(--bg-dark, #121215);
+    border: 1px dashed var(--border-color, #2e2e36);
+    color: var(--text-muted, #a0a0ab);
+    box-sizing: border-box;
+}
+
+.promo-no-img-icon {
+    font-size: 1.6rem;
+    line-height: 1;
+    opacity: 0.85;
+}
+
+.promo-no-img-text {
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+}
+
+/* Cuadrado en el carrusel de la tienda */
+.promo-no-img--carousel {
+    width: 100%;
+    min-height: 280px;
+    aspect-ratio: 16 / 9;
+    border-radius: 12px;
+}
+
+/* Cuadrado pequeño en la tabla del panel admin */
+.promo-no-img--thumb {
+    width: 64px;
+    height: 64px;
+    border-radius: 8px;
+    gap: 2px;
+}
+
+.promo-no-img--thumb .promo-no-img-icon {
+    font-size: 1.1rem;
+}
+
+.promo-no-img--thumb .promo-no-img-text {
+    font-size: 0.68rem;
+}

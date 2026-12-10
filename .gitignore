@@ -1,0 +1,20 @@
+# Entorno virtual y caché de Python
+venv/
+__pycache__/
+*.py[cod]
+
+# Variables de entorno y secretos (CRÍTICO)
+.env
+
+# Archivos estáticos compilados y multimedia local
+staticfiles/
+media/
+
+# Bases de datos locales y logs
+*.sqlite3
+*.log
+
+# Configuraciones locales de editores
+.vscode/
+.idea/
+.DS_Store

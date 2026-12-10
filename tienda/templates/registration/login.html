@@ -1,0 +1,39 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iniciar Sesión Admin - El Sanguchón 2.0</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body style="background-color: #e9ecef; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0;">
+
+    <div style="background: white; padding: 40px; border-radius: 15px; box-shadow: 0 8px 25px rgba(0,0,0,0.1); width: 100%; max-width: 400px; text-align: center;">
+        <h2 style="color: #e63946; margin-bottom: 20px;">🔒 Acceso Administrador</h2>
+        <p style="color: #666; margin-bottom: 25px;">Ingresa tus credenciales para gestionar la tienda</p>
+
+        {% if form.errors %}
+            <p style="color: red; background: #ffe6e6; padding: 10px; border-radius: 5px;">Usuario o contraseña incorrectos.</p>
+        {% endif %}
+
+        <form method="POST">
+            {% csrf_token %}
+            <div style="margin-bottom: 20px; text-align: left;">
+                <label style="display: block; margin-bottom: 5px; font-weight: bold;">Usuario</label>
+                <input type="text" name="username" required style="width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box;">
+            </div>
+            <div style="margin-bottom: 25px; text-align: left;">
+                <label style="display: block; margin-bottom: 5px; font-weight: bold;">Contraseña</label>
+                <input type="password" name="password" required style="width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box;">
+            </div>
+            <button type="submit" style="background-color: #e63946; color: white; border: none; padding: 14px; width: 100%; border-radius: 25px; font-weight: bold; font-size: 1rem; cursor: pointer;">Iniciar Sesión</button>
+        </form>
+
+        <div style="margin-top: 20px;">
+            <a href="{% url 'index' %}" style="color: #1d3557; text-decoration: none; font-weight: 600;">⬅ Volver al inicio</a>
+        </div>
+    </div>
+
+</body>
+</html>

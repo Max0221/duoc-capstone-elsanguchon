@@ -1,0 +1,425 @@
+/* =======================================================
+   ESTILOS EXCLUSIVOS PANTALLA DE COCINA KDS (cocina.css)
+   Usa las variables globales de style.css
+   ======================================================= */
+
+/* Sub-barra operativa de Cocina */
+.kds-header {
+    background-color: var(--bg-card);
+    padding: 14px 25px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    border-bottom: 2px solid var(--primary-color);
+    position: sticky;
+    top: 79px;
+    z-index: 95;
+}
+
+.kds-title {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.kds-title h1 {
+    margin: 0;
+    font-size: 1.45rem;
+    color: var(--text-light);
+}
+
+.badge-info {
+    background: var(--bg-dark);
+    border: 1px solid var(--accent-color);
+    color: var(--accent-color);
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-weight: bold;
+    font-size: 0.92rem;
+}
+
+.kds-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    position: relative;
+}
+
+.btn-control {
+    border: none;
+    padding: 9px 15px;
+    border-radius: 20px;
+    font-weight: bold;
+    cursor: pointer;
+    font-size: 0.88rem;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: opacity 0.2s, transform 0.1s;
+}
+
+.btn-control:hover {
+    opacity: 0.9;
+}
+
+.btn-estado-trigger {
+    background: var(--bg-dark);
+    border: 2px solid #2a9d8f;
+    color: var(--text-light);
+    padding: 8px 16px;
+}
+
+.punto-estado {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #2a9d8f;
+    box-shadow: 0 0 8px #2a9d8f;
+}
+
+.flecha-estado {
+    font-size: 0.75rem;
+    opacity: 0.8;
+}
+
+.btn-horarios {
+    background-color: #2a9d8f;
+    color: #ffffff;
+}
+
+.btn-modal-cancel {
+    background-color: #3a3a44;
+    color: #ffffff;
+}
+
+.btn-modal-save {
+    background-color: var(--primary-color);
+    color: #ffffff;
+}
+
+/* Menú desplegable de estado del local */
+.estado-dropdown {
+    display: none;
+    position: absolute;
+    top: 46px;
+    left: 0;
+    background: var(--bg-card);
+    border: 1px solid var(--accent-color);
+    border-radius: 12px;
+    padding: 12px;
+    width: 265px;
+    z-index: 500;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.7);
+}
+
+.estado-dropdown-title {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    font-weight: bold;
+    text-transform: uppercase;
+}
+
+.btn-estado-opcion {
+    width: 100%;
+    text-align: left;
+    background: var(--bg-dark);
+    color: var(--text-light);
+    padding: 9px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.btn-estado-opcion.abierto {
+    border: 1px solid #2a9d8f;
+    margin-bottom: 8px;
+}
+
+.btn-estado-opcion.cerrado {
+    border: 1px solid var(--primary-color);
+}
+
+.pausa-box {
+    background: var(--bg-dark);
+    border: 1px solid var(--accent-color);
+    border-radius: 8px;
+    padding: 9px;
+    margin-bottom: 8px;
+}
+
+.pausa-box-title {
+    color: var(--accent-color);
+    font-weight: bold;
+    font-size: 0.88rem;
+    margin-bottom: 6px;
+}
+
+.pausa-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+
+.btn-pausa-min {
+    background: var(--accent-color);
+    color: #121215;
+    border: none;
+    padding: 7px;
+    border-radius: 6px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.btn-pausa-manual {
+    width: 100%;
+    margin-top: 6px;
+    background: #3d2c00;
+    color: var(--accent-color);
+    border: 1px solid var(--accent-color);
+    padding: 6px;
+    border-radius: 6px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+/* Grilla de Comandas KDS */
+.kds-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    gap: 20px;
+    padding: 25px;
+    max-width: 1400px;
+    margin: 0 auto;
+}
+
+.ticket-card {
+    background-color: var(--bg-card);
+    border: 2px solid #2a9d8f;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+    overflow: hidden;
+    animation: fadeIn 0.3s ease;
+    transition: border-color 0.4s ease;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.ticket-header {
+    background-color: #2a9d8f;
+    color: #ffffff;
+    padding: 12px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: background-color 0.4s ease;
+}
+
+.ticket-numero {
+    font-size: 1.45rem;
+    font-weight: 900;
+}
+
+.ticket-cronometro-box {
+    text-align: right;
+}
+
+.ticket-cronometro {
+    background: rgba(0, 0, 0, 0.35);
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 1.2rem;
+    font-weight: 900;
+    letter-spacing: 1px;
+}
+
+.ticket-meta {
+    text-align: right;
+    font-size: 0.8rem;
+    font-weight: 600;
+    margin-top: 3px;
+    opacity: 0.9;
+}
+
+.ticket-body {
+    padding: 16px;
+    flex-grow: 1;
+}
+
+.producto-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-color);
+    font-size: 1.12rem;
+}
+
+.producto-item:last-child {
+    border-bottom: none;
+}
+
+.producto-cant {
+    background-color: var(--accent-color);
+    color: #121215;
+    font-weight: 900;
+    padding: 2px 9px;
+    border-radius: 6px;
+    font-size: 1.05rem;
+}
+
+.comentario-box {
+    margin-top: 14px;
+    background-color: #3d2c00;
+    border-left: 5px solid var(--accent-color);
+    color: #ffd166;
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 0.98rem;
+    font-weight: bold;
+}
+
+.ticket-footer {
+    padding: 12px 16px;
+    background-color: #121215;
+    border-top: 1px solid var(--border-color);
+}
+
+.btn-completar {
+    width: 100%;
+    background-color: var(--primary-color);
+    color: white;
+    border: none;
+    padding: 13px;
+    border-radius: 10px;
+    font-size: 1.05rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.btn-completar:hover {
+    background-color: #c1121f;
+}
+
+.empty-screen {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 80px 20px;
+    color: var(--text-muted);
+    font-size: 1.25rem;
+}
+
+/* Modal Configuración Rápida */
+.modal-bg {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(4px);
+    z-index: 9999;
+    justify-content: center;
+    align-items: center;
+}
+
+.modal-card {
+    background: var(--bg-card);
+    border: 2px solid var(--accent-color);
+    padding: 25px;
+    border-radius: 16px;
+    width: 90%;
+    max-width: 430px;
+    color: var(--text-light);
+    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.7);
+}
+
+.modal-card h3 {
+    margin-top: 0;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 10px;
+    color: var(--accent-color);
+}
+
+.modal-card label {
+    display: block;
+    margin-top: 12px;
+    margin-bottom: 4px;
+    font-weight: bold;
+    font-size: 0.9rem;
+    color: var(--accent-color);
+}
+
+.modal-checkbox-label {
+    display: flex !important;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    margin-top: 10px;
+    color: var(--text-light) !important;
+}
+
+.modal-checkbox-label input {
+    width: 18px;
+    height: 18px;
+}
+
+.modal-time-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.modal-card input[type="number"],
+.modal-card input[type="time"] {
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-dark);
+    color: var(--text-light);
+    box-sizing: border-box;
+    font-family: inherit;
+}
+
+.modal-footer-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+/* --- RESPONSIVO COCINA KDS --- */
+@media (max-width: 992px) {
+    .kds-header {
+        top: 112px;
+        padding: 12px 16px;
+    }
+}
+
+@media (max-width: 600px) {
+    .kds-header {
+        position: static; /* En móvil evita tapar las tarjetas al bajar */
+    }
+
+    .kds-grid {
+        grid-template-columns: 1fr;
+        padding: 14px;
+    }
+
+    .estado-dropdown {
+        width: 240px;
+    }
+}

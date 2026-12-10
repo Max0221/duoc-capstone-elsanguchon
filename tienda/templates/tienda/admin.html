@@ -1,0 +1,299 @@
+{% extends 'tienda/base.html' %}
+{% load static %}
+
+{% block title %}Menú y Promociones - El Sanguchón 2.0{% endblock %}
+
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'css/admin_menu.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="admin-menu-layout">
+
+    <!-- COLUMNA IZQUIERDA: LISTADOS DE PROMOCIONES Y PRODUCTOS -->
+    <div>
+        <!-- TABLA DE PROMOCIONES -->
+        <section class="admin-card">
+            <h3>🔥 Promociones en el Menú (Total: {{ promociones|length }})</h3>
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>Imagen</th>
+                        <th>Promoción y Productos</th>
+                        <th>Precio Oferta</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for promo in promociones %}
+                    <tr class="{% if not promo.disponible %}row-hidden{% endif %}">
+                        <td>
+                            {% if promo.imagen %}
+                                <img src="{{ promo.imagen.url }}" alt="{{ promo.nombre }}" class="thumb-img">
+                            {% else %}
+                                <div class="promo-no-img promo-no-img--thumb" title="Sin imagen cargada">
+                                    <span class="promo-no-img-icon">🖼️</span>
+                                    <span class="promo-no-img-text">Sin img</span>
+                                </div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <strong>{{ promo.nombre }}</strong>
+                            {% if promo.descripcion %}
+                                <div class="promo-subitems">{{ promo.descripcion }}</div>
+                            {% elif promo.productos.all %}
+                                <div class="promo-subitems">
+                                    {% for item in promo.productos.all %}
+                                        - {{ item.nombre }}<br>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </td>
+                        <td class="price-cell-teal">${{ promo.precio }}</td>
+                        <td>
+                            <div class="action-group">
+                                <a href="{% url 'toggle_promocion' promo.id %}" class="btn-table {% if promo.disponible %}btn-visible{% else %}btn-hidden{% endif %}">
+                                    {% if promo.disponible %}👁️ Visible{% else %}🚫 Oculta{% endif %}
+                                </a>
+                                <a href="{% url 'eliminar_promocion' promo.id %}" onclick="return confirm('¿Seguro que deseas eliminar esta promoción?');" class="btn-table btn-delete">
+                                    🗑️ Eliminar
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="empty-cell">Aún no has creado promociones.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+
+        <!-- TABLA DE PRODUCTOS EN BASE DE DATOS -->
+        <section class="admin-card">
+            <h3>🍔 Productos en el Menú (Total: {{ productos|length }})</h3>
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>Imagen</th>
+                        <th>Producto</th>
+                        <th>Categoría</th>
+                        <th>Precio</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for producto in productos %}
+                    <tr class="{% if not producto.disponible %}row-hidden{% endif %}">
+                        <td>
+                            {% if producto.imagen %}
+                                <img src="{{ producto.imagen.url }}" alt="{{ producto.nombre }}" class="thumb-img">
+                            {% else %}
+                                <div class="promo-no-img promo-no-img--thumb" title="Sin imagen cargada">
+                                    <span class="promo-no-img-icon">🖼️</span>
+                                    <span class="promo-no-img-text">Sin img</span>
+                                </div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <strong>{{ producto.nombre }}</strong>
+                            {% if not producto.disponible %}
+                                <span class="hidden-tag">(Oculto en la tienda)</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if producto.categoria %}
+                                <span class="cat-badge">{{ producto.categoria.nombre }}</span>
+                            {% else %}
+                                <span class="cat-unassigned">Sin asignar</span>
+                            {% endif %}
+                        </td>
+                        <td class="price-cell">${{ producto.precio }}</td>
+                        <td>
+                            <div class="action-group">
+                                <a href="{% url 'toggle_producto' producto.id %}" class="btn-table {% if producto.disponible %}btn-visible{% else %}btn-hidden{% endif %}">
+                                    {% if producto.disponible %}👁️ Visible{% else %}🚫 Oculto{% endif %}
+                                </a>
+                                <button type="button"
+                                        onclick="abrirModalEditar('{{ producto.id }}', '{{ producto.nombre|escapejs }}', '{{ producto.precio }}', '{{ producto.descripcion|default_if_none:''|escapejs }}', '{{ producto.categoria.id|default_if_none:'' }}')"
+                                        class="btn-table btn-edit">
+                                    ✏️ Editar
+                                </button>
+                                <a href="{% url 'eliminar_producto' producto.id %}" onclick="return confirm('¿Seguro que deseas eliminar este producto?');" class="btn-table btn-delete">
+                                    🗑️ Eliminar
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="empty-cell">No hay productos guardados en la base de datos.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+    </div>
+
+    <!-- COLUMNA DERECHA: FORMULARIOS DE CREACIÓN -->
+    <div>
+        <!-- 1. FORMULARIO PARA AÑADIR PRODUCTOS -->
+        <section class="admin-card">
+            <h3>🍔 Añadir Nuevo Producto</h3>
+            <form method="POST" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="admin-field">
+                    <label>Categoría</label>
+                    <select name="categoria" class="admin-select" required>
+                        <option value="" disabled selected>-- Selecciona una categoría --</option>
+                        {% for cat in categorias %}
+                            <option value="{{ cat.id }}">{{ cat.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="admin-field">
+                    <label>Nombre del Producto</label>
+                    <input type="text" name="nombre" class="admin-input" placeholder="Ej: Chacarero XL" required>
+                </div>
+                <div class="admin-field">
+                    <label>Descripción</label>
+                    <input type="text" name="descripcion" class="admin-input" placeholder="Ingredientes breves..." required>
+                </div>
+                <div class="admin-field">
+                    <label>Precio ($)</label>
+                    <input type="number" name="precio" class="admin-input" placeholder="5000" required>
+                </div>
+                <div class="admin-field">
+                    <label>Subir Imagen (Opcional)</label>
+                    <input type="file" name="imagen" class="admin-file-input" accept="image/*">
+                </div>
+                <button type="submit" class="btn-admin-submit btn-submit-red">➕ Guardar Producto</button>
+            </form>
+        </section>
+
+        <!-- 2. FORMULARIO PARA AÑADIR NUEVA CATEGORÍA -->
+        <section class="admin-card">
+            <h3>📂 Añadir Nueva Categoría</h3>
+            <form method="POST" action="{% url 'crear_categoria' %}">
+                {% csrf_token %}
+                <div class="admin-field">
+                    <label>Nombre (Ej: Nuestros Clásicos, Bebidas)</label>
+                    <input type="text" name="nombre" class="admin-input" placeholder="Ej: Nuestros Clásicos" required>
+                </div>
+                <div class="admin-field">
+                    <label>Orden de aparición en menú</label>
+                    <input type="number" name="orden" class="admin-input" value="1" min="1">
+                </div>
+                <button type="submit" class="btn-admin-submit btn-submit-gold">➕ Crear Categoría</button>
+            </form>
+        </section>
+
+        <!-- 3. FORMULARIO PARA AÑADIR NUEVA PROMOCIÓN -->
+        <section class="admin-card">
+            <h3>🔥 Añadir Nueva Promoción</h3>
+            <form method="POST" action="{% url 'crear_promocion' %}" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="admin-field">
+                    <label>Nombre de la Promoción</label>
+                    <input type="text" name="nombre" class="admin-input" placeholder="Ej: Promo 2 Completos Italianos" required>
+                </div>
+                <div class="admin-field">
+                    <label>Selecciona productos y cantidades incluidas:</label>
+                    <div class="promo-products-checklist">
+                        {% for prod in productos %}
+                        <div class="promo-check-item" style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                            <label style="display: flex; align-items: center; gap: 8px; margin: 0; flex: 1; cursor: pointer;">
+                                <input type="checkbox" name="productos_ids" value="{{ prod.id }}">
+                                <span>{{ prod.nombre }} (${{ prod.precio }})</span>
+                            </label>
+                            <input
+                                type="number"
+                                name="cantidad_{{ prod.id }}"
+                                class="admin-input"
+                                min="1"
+                                max="50"
+                                value="1"
+                                title="Cantidad de {{ prod.nombre }}"
+                                style="width: 72px; padding: 6px 8px; text-align: center;"
+                            >
+                        </div>
+                        {% empty %}
+                        <span class="empty-cell">Primero crea productos arriba.</span>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="admin-field">
+                    <label>Descripción extra (Opcional)</label>
+                    <input type="text" name="descripcion" class="admin-input" placeholder="Ej: Incluye salsa a elección...">
+                </div>
+                <div class="admin-field">
+                    <label>Precio Oferta ($)</label>
+                    <input type="number" name="precio" class="admin-input" placeholder="6500" required>
+                </div>
+                <div class="admin-field">
+                    <label>Imagen Promocional (Opcional)</label>
+                    <input type="file" name="imagen" class="admin-file-input" accept="image/*">
+                </div>
+                <button type="submit" class="btn-admin-submit btn-submit-teal">🔥 Publicar Promoción</button>
+            </form>
+        </section>
+    </div>
+</div>
+
+<!-- MODAL PARA EDITAR PRODUCTO -->
+<div id="modalEditar" class="modal-overlay">
+    <div class="modal-box">
+        <h3>✏️ Editar Producto</h3>
+        <form id="formEditarProducto" method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="admin-field">
+                <label>Categoría</label>
+                <select name="categoria" id="edit_categoria" class="admin-select" required>
+                    <option value="" disabled>-- Selecciona una categoría --</option>
+                    {% for cat in categorias %}
+                        <option value="{{ cat.id }}">{{ cat.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="admin-field">
+                <label>Nombre del Producto</label>
+                <input type="text" name="nombre" id="edit_nombre" class="admin-input" required>
+            </div>
+            <div class="admin-field">
+                <label>Descripción</label>
+                <input type="text" name="descripcion" id="edit_descripcion" class="admin-input" required>
+            </div>
+            <div class="admin-field">
+                <label>Precio ($)</label>
+                <input type="number" name="precio" id="edit_precio" class="admin-input" required>
+            </div>
+            <div class="admin-field">
+                <label>Cambiar Imagen (Opcional)</label>
+                <input type="file" name="imagen" class="admin-file-input" accept="image/*">
+            </div>
+            <div class="modal-actions">
+                <button type="button" onclick="cerrarModalEditar()" class="btn-table btn-hidden">Cancelar</button>
+                <button type="submit" class="btn-table btn-submit-red">💾 Guardar Cambios</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function abrirModalEditar(id, nombre, precio, descripcion, categoriaId) {
+        document.getElementById('formEditarProducto').action = `/editar-producto/${id}/`;
+        document.getElementById('edit_nombre').value = nombre;
+        document.getElementById('edit_precio').value = precio;
+        document.getElementById('edit_descripcion').value = descripcion;
+        document.getElementById('edit_categoria').value = categoriaId || "";
+        document.getElementById('modalEditar').style.display = 'flex';
+    }
+
+    function cerrarModalEditar() {
+        document.getElementById('modalEditar').style.display = 'none';
+    }
+</script>
+{% endblock %}
