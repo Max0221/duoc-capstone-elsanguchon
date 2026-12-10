@@ -1,5 +1,10 @@
 import os
 from pathlib import Path
+from django.core.wsgi import get_wsgi_application
+
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'elsanguchon.settings')
+
+application = get_wsgi_application()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -74,3 +79,4 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
