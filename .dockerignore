@@ -1,7 +1,21 @@
-venv/
+# Control de versiones y editor
+.git
+.gitignore
+.vscode
+
+# Entornos virtuales locales
+.venv
+venv
+
+# Variables de entorno locales (se inyectan en Render o docker run)
 .env
-__pycache__/
-*.pyc
+.env.*
+
+# Caché de Python
+__pycache__
+*.py[cod]
+
+# Base de datos local y archivos compilados en build
 db.sqlite3
-.git/
-staticfiles/
+staticfiles
+media

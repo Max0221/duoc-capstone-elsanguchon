@@ -1,20 +1,23 @@
-# Entorno virtual y caché de Python
+# Entornos virtuales
+.venv/
 venv/
+
+# Variables de entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Caché y compilados de Python
 __pycache__/
 *.py[cod]
+*$py.class
 
-# Variables de entorno y secretos (CRÍTICO)
-.env
-
-# Archivos estáticos compilados y multimedia local
+# Base de datos local y estáticos compilados
+db.sqlite3
 staticfiles/
 media/
 
-# Bases de datos locales y logs
-*.sqlite3
-*.log
-
-# Configuraciones locales de editores
-.vscode/
-.idea/
+# Archivos de sistema y editor
 .DS_Store
+Thumbs.db
+.vscode/
