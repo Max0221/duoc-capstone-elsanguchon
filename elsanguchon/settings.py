@@ -75,6 +75,10 @@ if DB_ENGINE == 'sqlite3':
         }
     }
 else:
+    db_options = {}
+    if os.getenv('DB_SSL', 'False').lower() == 'true':
+        db_options['ssl'] = {'ssl_mode': 'REQUIRED'}
+
     DATABASES = {
         'default': {
             'ENGINE': DB_ENGINE,
@@ -83,8 +87,10 @@ else:
             'PASSWORD': os.getenv('DB_PASSWORD', ''),
             'HOST': os.getenv('DB_HOST', '127.0.0.1'),
             'PORT': os.getenv('DB_PORT', '3306'),
+            'OPTIONS': db_options,
         }
     }
+    
 AUTH_PASSWORD_VALIDATORS = []
 
 LANGUAGE_CODE = 'es-cl'
