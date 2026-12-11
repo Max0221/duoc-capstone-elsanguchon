@@ -1,30 +1,60 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pago Exitoso - El Sanguchón 2.0</title>
+    <link rel="stylesheet" href="{% static 'css/exito.css' %}">
 </head>
-<body style="background-color: #000; margin: 0; padding: 0; font-family: sans-serif;">
+<body class="exito-body">
 
-    <div style="text-align: center; padding: 50px 20px; color: white; background-color: #111; border: 1px solid #333; border-radius: 10px; max-width: 600px; margin: 60px auto;">
-        
-        <h1 style="color: #4CAF50; font-size: 2.5rem; margin-bottom: 10px;">¡Pago Exitoso! 🎉</h1>
-        <p style="font-size: 1.2rem; margin: 20px 0;">Tu pedido en <strong>El Sanguchón 2.0</strong> ya está en la cocina.</p>
-        
-        <div style="background-color: #222; padding: 20px; border-radius: 8px; margin: 25px 0; border-left: 5px solid #fbb117;">
-            <p style="margin: 0; color: #ccc; font-size: 0.9rem;">Número de orden Mercado Pago:</p>
-            <h3 style="margin: 5px 0 0 0; color: #fbb117; font-size: 1.5rem;">#{{ payment_id }}</h3>
-        </div>
-        
-        <p style="color: #888; margin-bottom: 35px; font-size: 0.95rem;">Te avisaremos cuando tu pedido esté listo.</p>
-        
-        <a href="/" style="background-color: #a81c1c; color: white; padding: 14px 28px; text-decoration: none; border-radius: 5px; font-weight: bold; font-size: 1.1rem; display: inline-block;">Volver al Menú 🍔</a>
+    <main class="exito-card">
+        <div class="exito-icon">🍔</div>
+        <h1 class="exito-title">¡Pago Exitoso!</h1>
+        <p class="exito-subtitle">Tu pedido en <strong>El Sanguchón 2.0</strong> ya entró a cocina.</p>
 
-    </div>
+        {% if pedido %}
+            <div class="orden-box">
+                <p class="orden-label">Tu número de pedido</p>
+                <div class="orden-numero">#{{ pedido.numero_orden }}</div>
+                {% if pedido.numero_cliente %}
+                    <p class="orden-meta">Cliente del día: <strong>#{{ pedido.numero_cliente }}</strong> · Retiro estimado: <strong>{{ pedido.tiempo_estimado }} min</strong></p>
+                {% endif %}
+            </div>
+
+            <div class="detalle-box">
+                <h4>Resumen de tu orden</h4>
+                <ul class="detalle-lista">
+                    {% for item in pedido.get_productos %}
+                        <li>
+                            <span>{{ item.cantidad }}x {{ item.nombre }}</span>
+                            <span>${{ item.precio }}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+                <div class="detalle-total">
+                    <span>Total pagado</span>
+                    <span>${{ pedido.total }}</span>
+                </div>
+            </div>
+
+            {% if payment_id %}
+                <p class="mp-ref">Comprobante Mercado Pago: #{{ payment_id }}</p>
+            {% endif %}
+        {% else %}
+            <div class="orden-box">
+                <p class="orden-label">Comprobante Mercado Pago</p>
+                <div class="orden-numero">#{{ payment_id|default:"CONFIRMADO" }}</div>
+            </div>
+        {% endif %}
+
+        <p class="exito-note">Presenta tu número de pedido al retirar en el mesón. ¡Te esperamos!</p>
+
+        <a href="{% url 'index' %}" class="btn-volver-menu">Volver al Menú 🍔</a>
+    </main>
 
     <script>
-        // Limpiamos el carrito del navegador para que no queden los sándwiches pagados
         localStorage.removeItem('carritoSanguchon');
     </script>
 

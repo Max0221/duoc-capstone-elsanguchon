@@ -1,28 +1,28 @@
 # ==============================================================================
 # IMPORTACIONES GENERALES Y DE DJANGO
 # ==============================================================================
-import csv  # Permite generar y escribir archivos CSV compatibles con Excel
-import json  # Permite leer y construir datos en formato JSON (carrito, APIs, AJAX)
-import os  # Acceso a variables de entorno del sistema
-from datetime import datetime, time, timedelta  # Manejo de fechas, horas y rangos de tiempo
-import mercadopago  # SDK oficial de Mercado Pago para crear preferencias y consultar pagos
+import csv
+import json
+import os
+from datetime import datetime, time, timedelta
+import mercadopago
 
-from django.conf import settings  # Acceso a las configuraciones del proyecto (claves, correos, etc.)
-from django.utils import timezone  # Manejo de fecha y hora respetando la zona horaria de Chile
-from django.core.mail import send_mail  # Función nativa de Django para enviar correos SMTP (Brevo)
-from django.shortcuts import render, redirect, get_object_or_404  # Utilidades para vistas y redirecciones
-from django.contrib.auth import authenticate, login, logout  # Sistema nativo de autenticación de sesiones
-from django.contrib.auth.models import User  # Tabla nativa de usuarios (auth_user) en la base de datos
-from django.contrib.admin.views.decorators import staff_member_required  # Bloquea vistas para que solo entren Admins (is_staff=True)
-from django.http import JsonResponse, HttpResponse  # Respuestas JSON para APIs y descarga de archivos
-from django.views.decorators.csrf import csrf_exempt  # Exime validación CSRF en endpoints llamados por fetch/JS
-from django.views.decorators.http import require_POST  # Restringe endpoints a peticiones POST
+from django.conf import settings
+from django.db import transaction
+from django.urls import reverse
+from django.utils import timezone
+from django.core.mail import send_mail
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.models import User
+from django.contrib.admin.views.decorators import staff_member_required
+from django.http import JsonResponse, HttpResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 
-# SDK oficial de Google Gemini
 from google import genai
 from google.genai import types
 
-# Modelos propios de la aplicación tienda
 from .models import Producto, Pedido, Categoria, Promocion, ConfiguracionLocal
 
 
@@ -31,19 +31,15 @@ from .models import Producto, Pedido, Categoria, Promocion, ConfiguracionLocal
 # ==============================================================================
 
 def enviar_comprobante_correo(pedido):
-    """
-    Envía un correo automático al cliente apenas su pago es aprobado por Mercado Pago.
-    Incluye el número de orden diario (#AAMMDD-001), tiempo estimado y detalle de productos.
-    """
     if not pedido.correo_cliente:
-        return  # Si el cliente no ingresó correo, no intenta enviar nada
+        return
 
     try:
         items_texto = "\n".join(
             [f"  • {item['cantidad']}x {item['nombre']} (${int(item['precio']) * int(item['cantidad']):,})" for item in pedido.get_productos()]
         )
         nota_texto = f"\nNotas para cocina: {pedido.comentarios}" if pedido.comentarios else ""
-        
+
         cuerpo = (
             f"¡Gracias por tu pedido en El Sanguchón 2.0!\n\n"
             f"====================================\n"
@@ -70,10 +66,6 @@ def enviar_comprobante_correo(pedido):
 
 
 def enviar_correo_pedido_listo(pedido):
-    """
-    Envía un segundo correo automático cuando cocina presiona el botón 'LISTO / ENTREGADO'
-    en el panel KDS, avisando al cliente que ya puede retirar en el mesón.
-    """
     if not pedido.correo_cliente:
         return
 
@@ -108,17 +100,11 @@ def enviar_correo_pedido_listo(pedido):
 # ==============================================================================
 
 def index(request):
-    """
-    Carga la página principal de la tienda con:
-    - Promociones activas.
-    - Categorías ordenadas junto con sus productos disponibles.
-    - Estado operativo actual del local (abierto, pausado, cerrado, demora estimada).
-    """
     promociones = Promocion.objects.filter(disponible=True)
     categorias = Categoria.objects.prefetch_related('productos').order_by('orden', 'id')
     config = ConfiguracionLocal.obtener()
     estado_local = config.calcular_estado_operativo()
-    
+
     return render(request, 'tienda/index.html', {
         'promociones': promociones,
         'categorias': categorias,
@@ -131,10 +117,6 @@ def index(request):
 # ==============================================================================
 
 def registro_usuario(request):
-    """
-    Permite que cualquier visitante cree una cuenta de Cliente normal (is_staff=False)
-    en la base de datos usando su nombre, correo y contraseña. Inicia sesión automáticamente.
-    """
     if request.user.is_authenticated:
         return redirect('index')
 
@@ -167,11 +149,6 @@ def registro_usuario(request):
 
 
 def login_usuario(request):
-    """
-    Inicia sesión validando correo o nombre de usuario.
-    - Si es Administrador (is_staff=True), lo redirige directo a Cocina (/panel-pedidos/).
-    - Si es Cliente normal (is_staff=False), lo redirige a la tienda (/).
-    """
     if request.user.is_authenticated:
         return redirect('index')
 
@@ -202,17 +179,12 @@ def login_usuario(request):
 
 
 def logout_usuario(request):
-    """Cierra la sesión activa del usuario y vuelve al inicio de la tienda."""
     logout(request)
     return redirect('index')
 
 
 @staff_member_required(login_url='login_usuario')
 def gestion_usuarios(request):
-    """
-    Vista exclusiva para Administradores: muestra la tabla de todos los usuarios
-    registrados (Clientes y Admins) para gestionar sus roles y accesos.
-    """
     usuarios = User.objects.all().order_by('-date_joined')
     return render(request, 'tienda/gestion_usuarios.html', {
         'usuarios': usuarios,
@@ -223,10 +195,6 @@ def gestion_usuarios(request):
 
 @staff_member_required(login_url='login_usuario')
 def toggle_admin_usuario(request, user_id):
-    """
-    Alterna el rol de un usuario entre Cliente normal (is_staff=False)
-    y Administrador (is_staff=True). Protege al usuario actual para no auto-quitarse permisos.
-    """
     if request.method == 'POST':
         usuario_obj = get_object_or_404(User, id=user_id)
         if usuario_obj.id != request.user.id:
@@ -237,9 +205,6 @@ def toggle_admin_usuario(request, user_id):
 
 @staff_member_required(login_url='login_usuario')
 def toggle_activo_usuario(request, user_id):
-    """
-    Activa o bloquea el acceso de una cuenta de usuario sin eliminar su historial.
-    """
     if request.method == 'POST':
         usuario_obj = get_object_or_404(User, id=user_id)
         if usuario_obj.id != request.user.id:
@@ -254,10 +219,6 @@ def toggle_activo_usuario(request, user_id):
 
 @staff_member_required(login_url='login_usuario')
 def admin_panel(request):
-    """
-    Panel de gestión de carta: permite crear nuevos productos y listar
-    todos los productos, categorías y promociones existentes.
-    """
     if request.method == 'POST':
         nombre = request.POST.get('nombre')
         descripcion = request.POST.get('descripcion')
@@ -276,8 +237,8 @@ def admin_panel(request):
         )
         return redirect('admin_panel')
 
-    productos = Producto.objects.all()
-    categorias = Categoria.objects.all()
+    productos = Producto.objects.select_related('categoria').all()
+    categorias = Categoria.objects.prefetch_related('productos').order_by('orden', 'id')
     promociones = Promocion.objects.all()
     return render(request, 'tienda/admin.html', {
         'productos': productos,
@@ -288,9 +249,8 @@ def admin_panel(request):
 
 @staff_member_required(login_url='login_usuario')
 def crear_categoria(request):
-    """Crea una nueva sección/categoría en la carta con un número de orden."""
     if request.method == 'POST':
-        nombre = request.POST.get('nombre')
+        nombre = (request.POST.get('nombre') or '').strip()
         orden = request.POST.get('orden') or 1
         if nombre:
             Categoria.objects.create(nombre=nombre, orden=orden)
@@ -298,8 +258,33 @@ def crear_categoria(request):
 
 
 @staff_member_required(login_url='login_usuario')
+def editar_categoria(request, id):
+    categoria = get_object_or_404(Categoria, id=id)
+    if request.method == 'POST':
+        nombre = (request.POST.get('nombre') or '').strip()
+        orden_raw = request.POST.get('orden')
+        if nombre:
+            categoria.nombre = nombre
+        try:
+            categoria.orden = max(1, int(orden_raw))
+        except (ValueError, TypeError):
+            pass
+        categoria.save()
+    return redirect('admin_panel')
+
+
+@staff_member_required(login_url='login_usuario')
+def eliminar_categoria(request, id):
+    categoria = get_object_or_404(Categoria, id=id)
+    if request.method == 'POST':
+        with transaction.atomic():
+            categoria.productos.all().delete()
+            categoria.delete()
+    return redirect('admin_panel')
+
+
+@staff_member_required(login_url='login_usuario')
 def crear_promocion(request):
-    """Crea una nueva promoción o combo y guarda las cantidades elegidas por producto."""
     if request.method == 'POST':
         nombre = (request.POST.get('nombre') or '').strip()
         descripcion_extra = (request.POST.get('descripcion') or '').strip()
@@ -340,7 +325,6 @@ def crear_promocion(request):
 
 @staff_member_required(login_url='login_usuario')
 def toggle_promocion(request, id):
-    """Activa o pausa la visibilidad de una promoción en la tienda."""
     promo = get_object_or_404(Promocion, id=id)
     promo.disponible = not promo.disponible
     promo.save()
@@ -349,7 +333,6 @@ def toggle_promocion(request, id):
 
 @staff_member_required(login_url='login_usuario')
 def eliminar_promocion(request, id):
-    """Elimina permanentemente una promoción."""
     promo = get_object_or_404(Promocion, id=id)
     promo.delete()
     return redirect('admin_panel')
@@ -357,7 +340,6 @@ def eliminar_promocion(request, id):
 
 @staff_member_required(login_url='login_usuario')
 def eliminar_producto(request, id):
-    """Elimina permanentemente un producto de la carta."""
     producto = get_object_or_404(Producto, id=id)
     producto.delete()
     return redirect('admin_panel')
@@ -365,7 +347,6 @@ def eliminar_producto(request, id):
 
 @staff_member_required(login_url='login_usuario')
 def toggle_producto(request, id):
-    """Marca un producto como disponible o agotado sin borrarlo."""
     producto = get_object_or_404(Producto, id=id)
     producto.disponible = not producto.disponible
     producto.save()
@@ -374,34 +355,29 @@ def toggle_producto(request, id):
 
 @staff_member_required(login_url='login_usuario')
 def editar_producto(request, id):
-    """Actualiza nombre, precio, descripción, categoría o foto de un producto existente."""
     producto = get_object_or_404(Producto, id=id)
     if request.method == 'POST':
         producto.nombre = request.POST.get('nombre')
         producto.precio = request.POST.get('precio')
         producto.descripcion = request.POST.get('descripcion')
-        
+
         categoria_id = request.POST.get('categoria')
         if categoria_id:
             producto.categoria = Categoria.objects.filter(id=categoria_id).first()
-        
+
         if request.FILES.get('imagen'):
             producto.imagen = request.FILES.get('imagen')
-            
+
         producto.save()
-        return redirect('admin_panel')
+    return redirect('admin_panel')
 
 
 # ==============================================================================
-# 5. PASARELA DE PAGO (INTEGRACIÓN MERCADO PAGO)
+# 5. PASARELA DE PAGO (INTEGRACIÓN MERCADO PAGO CON AUTO_RETURN)
 # ==============================================================================
 
 @csrf_exempt
 def procesar_pago(request):
-    """
-    Recibe el carrito desde JavaScript, verifica que el local esté abierto,
-    crea el Pedido en estado 'pendiente_pago' y genera el link de pago de Mercado Pago.
-    """
     if request.method == 'POST':
         config = ConfiguracionLocal.obtener()
         estado_local = config.calcular_estado_operativo()
@@ -413,9 +389,9 @@ def procesar_pago(request):
         carrito_frontend = body.get('carrito', [])
         comentarios = body.get('comentarios', '').strip()
         correo_cliente = body.get('correo_cliente', '').strip()
-        
+
         total_pedido = sum(int(item['precio']) * int(item['cantidad']) for item in carrito_frontend)
-        
+
         pedido_temp = Pedido.objects.create(
             payment_id="TEMP",
             productos_json=json.dumps(carrito_frontend),
@@ -438,21 +414,35 @@ def procesar_pago(request):
                 "currency_id": "CLP"
             })
 
+        # Construye URLs dinámicas según el dominio activo (Render HTTPS o localhost)
+        success_url = request.build_absolute_uri(reverse('exito')) + f"?external_reference={ref_externa}"
+        failure_url = request.build_absolute_uri(reverse('fallo'))
+        pending_url = request.build_absolute_uri(reverse('pendiente'))
+
+        # Mercado Pago exige HTTPS para auto_return; en producción (Render) usa el dominio público
+        if 'onrender.com' in success_url and success_url.startswith('http://'):
+            success_url = success_url.replace('http://', 'https://', 1)
+            failure_url = failure_url.replace('http://', 'https://', 1)
+            pending_url = pending_url.replace('http://', 'https://', 1)
+
         preference_data = {
             "items": items_mercadopago,
             "external_reference": ref_externa,
             "back_urls": {
-                "success": "http://localhost:8000/exito/",
-                "failure": "http://localhost:8000/fallo/",
-                "pending": "http://localhost:8000/pendiente/"
+                "success": success_url,
+                "failure": failure_url,
+                "pending": pending_url,
             },
         }
+
+        if success_url.startswith("https://"):
+            preference_data["auto_return"] = "approved"
 
         preference_response = sdk.preference().create(preference_data)
         if preference_response.get("status") == 201:
             return JsonResponse({'link_de_pago': preference_response["response"]["init_point"]})
-            
-        return JsonResponse({'error': 'Mercado Pago rechazó el pago'}, status=400)
+
+        return JsonResponse({'error': 'Mercado Pago rechazó el pago', 'detalle': preference_response}, status=400)
 
 
 # ==============================================================================
@@ -462,38 +452,57 @@ def procesar_pago(request):
 @csrf_exempt
 def pago_exitoso(request):
     """
-    Pantalla a la que vuelve el cliente tras pagar. Si el pago fue aprobado,
-    confirma el pedido en cocina ('aceptado') y dispara el correo comprobante.
+    Pantalla a la que vuelve el cliente automáticamente tras aprobarse el pago.
+    Resuelve el Pedido real de la base de datos y muestra su numero_orden (#AAMMDD-001).
     """
-    payment_id = request.GET.get('payment_id')
-    status = request.GET.get('status')
+    payment_id = request.GET.get('payment_id') or request.GET.get('collection_id')
+    status = request.GET.get('status') or request.GET.get('collection_status')
     external_ref = request.GET.get('external_reference')
     pedido_actual = None
 
-    if payment_id and status == 'approved':
+    # 1. Buscar primero si ya fue confirmado por payment_id
+    if payment_id and str(payment_id) != 'null':
         pedido_actual = Pedido.objects.filter(payment_id=str(payment_id)).first()
-        if not pedido_actual and external_ref:
-            pedido_actual = Pedido.objects.filter(payment_id=external_ref).first()
-            if pedido_actual:
-                pedido_actual.payment_id = str(payment_id)
+
+    # 2. Buscar por external_reference (ORDEN-XX)
+    if not pedido_actual and external_ref:
+        pedido_actual = Pedido.objects.filter(payment_id=external_ref).first()
+
+        # Si aún figura pendiente_pago y llegó aprobado (o consultamos a Mercado Pago)
+        if pedido_actual and pedido_actual.estado == 'pendiente_pago':
+            pago_aprobado = (status == 'approved')
+            mp_id_final = str(payment_id) if (payment_id and str(payment_id) != 'null') else None
+
+            if not pago_aprobado or not mp_id_final:
+                try:
+                    sdk = mercadopago.SDK(settings.MERCADOPAGO_ACCESS_TOKEN)
+                    busqueda = sdk.payment().search({"external_reference": external_ref, "status": "approved"})
+                    resultados = busqueda.get("response", {}).get("results", [])
+                    if resultados:
+                        pago_aprobado = True
+                        mp_id_final = str(resultados[0]["id"])
+                except Exception as e:
+                    print(f"Error consultando pago en pago_exitoso: {e}")
+
+            if pago_aprobado:
+                if mp_id_final:
+                    pedido_actual.payment_id = mp_id_final
                 pedido_actual.estado = 'aceptado'
                 pedido_actual.save()
                 enviar_comprobante_correo(pedido_actual)
 
     return render(request, 'pago/exito.html', {
-        'payment_id': payment_id,
+        'payment_id': payment_id if (payment_id and str(payment_id) != 'null') else (pedido_actual.payment_id if pedido_actual else ''),
         'status': status,
-        'pedido': pedido_actual
+        'pedido': pedido_actual,
     })
 
 
 def pago_fallido(request):
-    """Pantalla mostrada si el pago es rechazado o cancelado."""
     return render(request, 'pago/fallo.html')
 
 
 def pago_pendiente(request):
-    """Pantalla mostrada si el medio de pago queda pendiente de acreditación."""
     return render(request, 'pendiente.html')
 
 
@@ -503,15 +512,11 @@ def pago_pendiente(request):
 
 @staff_member_required(login_url='login_usuario')
 def panel_admin_pedidos(request):
-    """Renderiza el monitor KDS de cocina en tiempo real."""
     return render(request, 'tienda/panel_admin.html')
 
 
 @staff_member_required(login_url='login_usuario')
 def reporte_ventas(request):
-    """
-    Calcula y muestra el reporte de ventas y cierre de caja por rango de fechas.
-    """
     hoy = timezone.localtime().date()
     fecha_inicio_str = request.GET.get('desde', hoy.strftime('%Y-%m-%d'))
     fecha_fin_str = request.GET.get('hasta', hoy.strftime('%Y-%m-%d'))
@@ -594,14 +599,10 @@ def reporte_ventas(request):
         'ranking_productos': ranking_productos,
         'pedidos': lista_pedidos,
     })
-    
+
 
 @staff_member_required(login_url='login_usuario')
 def exportar_reporte_excel(request):
-    """
-    Genera y descarga un archivo CSV (UTF-8 con BOM y separador punto y coma)
-    optimizado para abrirse directamente en Excel con Fecha y Hora separadas.
-    """
     hoy = timezone.localtime().date()
     fecha_inicio_str = request.GET.get('desde', hoy.strftime('%Y-%m-%d'))
     fecha_fin_str = request.GET.get('hasta', hoy.strftime('%Y-%m-%d'))
@@ -662,11 +663,8 @@ def exportar_reporte_excel(request):
 
 @staff_member_required(login_url='login_usuario')
 def api_obtener_pedidos(request):
-    """
-    Endpoint consultado periódicamente por el KDS de cocina.
-    """
     sdk = mercadopago.SDK(settings.MERCADOPAGO_ACCESS_TOKEN)
-    
+
     pendientes = Pedido.objects.filter(estado='pendiente_pago')
     for p in pendientes:
         if p.payment_id.startswith("ORDEN-"):
@@ -706,9 +704,6 @@ def api_obtener_pedidos(request):
 @csrf_exempt
 @staff_member_required(login_url='login_usuario')
 def cambiar_estado_pedido(request, pedido_id):
-    """
-    Cambia el estado de un pedido desde el panel de cocina y envía correo al cliente.
-    """
     if request.method == 'POST':
         pedido = get_object_or_404(Pedido, id=pedido_id)
         estado_anterior = pedido.estado
@@ -727,16 +722,13 @@ def cambiar_estado_pedido(request, pedido_id):
 @csrf_exempt
 @staff_member_required(login_url='login_usuario')
 def api_configuracion_local(request):
-    """
-    Permite abrir, pausar por minutos o cerrar el local desde cocina.
-    """
     config = ConfiguracionLocal.obtener()
     if request.method == 'POST':
         body = json.loads(request.body)
         if 'estado_manual' in body:
             nuevo_estado = body['estado_manual']
             config.estado_manual = nuevo_estado
-            
+
             if nuevo_estado == 'abierto':
                 config.pausado_hasta = None
                 config.usar_horario = False
@@ -770,17 +762,12 @@ def api_configuracion_local(request):
 
 
 # ==============================================================================
-# 8. API CHATBOT GARZÓN VIRTUAL CON GEMINI (CASCADA GRATUITA ANTI-CONGESTIÓN)
+# 8. API CHATBOT GARZÓN VIRTUAL CON GEMINI
 # ==============================================================================
 
 @csrf_exempt
 @require_POST
 def chatbot_api(request):
-    """
-    Garzón Virtual con Gemini (cascada gratuita), blindado a temática gastronómica,
-    optimizado en consumo de tokens y con respaldo por búsqueda de texto en BD
-    si la API externa falla o no hay conexión.
-    """
     try:
         data = json.loads(request.body)
         mensaje_usuario = (data.get("mensaje") or "").strip()
@@ -792,7 +779,6 @@ def chatbot_api(request):
                 "acciones_carrito": []
             })
 
-        # Ahorro de tokens: evita gastar IA en textos excesivamente largos
         if len(mensaje_usuario) > 250:
             return JsonResponse({
                 "respuesta": "¡Escríbeme cortito qué sándwich, promo o bebida buscas y te ayudo al tiro!",
@@ -802,7 +788,6 @@ def chatbot_api(request):
         productos = list(Producto.objects.filter(disponible=True).select_related("categoria"))
         promos = list(Promocion.objects.filter(disponible=True).prefetch_related("productos"))
 
-        # Catálogo compacto para gastar pocos tokens de entrada
         catalogo_lineas = ["PRODUCTOS:"]
         for p in productos:
             catalogo_lineas.append(f"- id:{p.id} | {p.nombre} | ${p.precio}")
@@ -899,7 +884,6 @@ CATÁLOGO:
         resultado = json.loads(response.text)
         respuesta_limpia = (resultado.get("respuesta") or "").replace("**", "").replace("*", "").strip()
 
-        # Validación de seguridad: solo permitir IDs reales del catálogo
         ids_productos = {str(p.id): p for p in productos}
         ids_promos = {f"promo-{pr.id}": pr for pr in promos}
         acciones_validadas = []
@@ -932,7 +916,6 @@ CATÁLOGO:
     except Exception as e:
         print(f"Fallback por texto activado en chatbot_api: {e}")
 
-        # Respaldo local por búsqueda de texto en la BD (0 tokens, funciona sin IA/internet)
         msg = (data.get("mensaje") or "").lower() if "data" in locals() else ""
         productos_fallback = Producto.objects.filter(disponible=True) if "productos" not in locals() else productos
         promos_fallback = Promocion.objects.filter(disponible=True) if "promos" not in locals() else promos
@@ -959,99 +942,3 @@ CATÁLOGO:
             "respuesta": "¡Hola! Estoy en modo rápido en la plancha 🍔. Pregúntame por algún sándwich, promo o bebida de la carta.",
             "acciones_carrito": []
         }, status=200)
-
-
-# ==============================================================================
-# RESPALDO COMENTADO: VERSIÓN ANTERIOR DEL CHATBOT POR REGLAS FIJAS (SIN IA)
-# ==============================================================================
-# @csrf_exempt
-# def chatbot_api_reglas_antiguo(request):
-#     """
-#     Procesa los mensajes del chat flotante de la tienda, busca coincidencias en la carta
-#     y permite agregar productos confirmados directamente al carrito del cliente.
-#     """
-#     if request.method == 'POST':
-#         try:
-#             data = json.loads(request.body)
-#             mensaje_raw = data.get('mensaje', '').strip()
-#             mensaje = mensaje_raw.lower()
-#
-#             if not mensaje:
-#                 return JsonResponse({'respuesta': 'Estimado cliente, por favor escriba su consulta o pedido.'})
-#
-#             pedido_pendiente = request.session.get('pedido_pendiente', None)
-#
-#             productos_db = list(Producto.objects.all())
-#             acciones_carrito = []
-#             respuesta_texto = ""
-#
-#             afirmativas = ["si", "sí", "sii", "confirma", "confirmar", "dale", "de acuerdo", "por favor", "claro", "porfa", "agregalo", "agregar"]
-#             negativas = ["no", "nop", "noo", "cancela", "cancelar", "cambiar", "otra cosa"]
-#
-#             if pedido_pendiente:
-#                 if any(word in mensaje for word in afirmativas):
-#                     acciones_carrito.append(pedido_pendiente)
-#                     respuesta_texto = f"¡Marchando! He agregado **'{pedido_pendiente['nombre']}'** (${pedido_pendiente['precio']}) a su carrito.\n\n¿Desea agregar alguna bebida, papas fritas o algo más a su orden?"
-#                     request.session['pedido_pendiente'] = None
-#                     return JsonResponse({'respuesta': respuesta_texto, 'acciones_carrito': acciones_carrito})
-#
-#                 elif any(word in mensaje for word in negativas):
-#                     request.session['pedido_pendiente'] = None
-#                     respuesta_texto = "Entendido, no he agregado ese producto a la orden. ¿Qué otra opción le gustaría revisar o pedir de nuestra carta?"
-#                     return JsonResponse({'respuesta': respuesta_texto, 'acciones_carrito': []})
-#
-#             categorias_keywords = {
-#                 'hamburguesa': ['hamburguesa', 'burger', 'burguer'],
-#                 'as_completo': ['as', 'completo', 'vienesa'],
-#                 'fajita': ['fajita', 'wrap'],
-#                 'papas': ['papas', 'papita', 'fries', 'chorrillana'],
-#                 'promo': ['2x1', 'promo', 'churrasco', 'lomito', 'mechada'],
-#                 'bebida': ['bebida', 'coca', 'sprite', 'fanta', 'jugo', 'agua']
-#             }
-#
-#             categoria_detectada = None
-#             for cat, keywords in categorias_keywords.items():
-#                 if any(kw in mensaje for kw in keywords):
-#                     categoria_detectada = cat
-#                     break
-#
-#             prod_especifico = None
-#             for p in productos_db:
-#                 p_nombre = p.nombre.lower()
-#                 palabras_p = [w for w in p_nombre.split() if len(w) > 2 and w not in ["con", "para", "los", "las", "del"]]
-#                 
-#                 if p_nombre in mensaje or (len(palabras_p) >= 2 and all(w in mensaje for w in palabras_p)):
-#                     prod_especifico = p
-#                     break
-#
-#             if prod_especifico:
-#                 request.session['pedido_pendiente'] = {
-#                     'id': prod_especifico.id,
-#                     'nombre': prod_especifico.nombre,
-#                     'precio': prod_especifico.precio,
-#                     'cantidad': 1
-#                 }
-#                 respuesta_texto = f"Excelente elección. El producto **'{prod_especifico.nombre}'** tiene un valor de **${prod_especifico.precio}**.\n\n¿Está seguro de que desea agregarlo a su carrito de compras?"
-#
-#             elif categoria_detectada:
-#                 keywords_cat = categorias_keywords[categoria_detectada]
-#                 coincidencias = [p for p in productos_db if any(kw in p.nombre.lower() or kw in p.descripcion.lower() for kw in keywords_cat)]
-#
-#                 if coincidencias:
-#                     lista_ops = "\n".join([f"- **{c.nombre}** (${c.precio}): {c.descripcion}" for c in coincidencias])
-#                     respuesta_texto = f"Nuestras opciones disponibles en esta categoría son:\n\n{lista_ops}\n\n¿Cuál de ellas le gustaría ordenar?"
-#                 else:
-#                     respuesta_texto = "Actualmente no contamos con productos registrados para esa categoría. ¿Le gustaría revisar nuestros Sándwiches 2x1, Hamburguesas o As XL?"
-#
-#             else:
-#                 respuesta_texto = "¡Hola! Le saluda el Garzón Virtual de El Sanguchón 2.0 🍔.\n\n¿En qué le puedo servir hoy? Le puedo ofrecer:\n- 🍔 **Hamburguesas Caseras**\n- 🌯 **Fajitas y Wraps**\n- 🌭 **As y Vienesas** (XL / Jumbo)\n- 🍟 **Papas Fritas y Chorrillanas**\n- 🥤 **Bebidas y Refrescos**\n- 🥪 **Promociones 2x1**\n\n¿Qué categoría desea consultar?"
-#
-#             return JsonResponse({
-#                 'respuesta': respuesta_texto,
-#                 'acciones_carrito': acciones_carrito
-#             })
-#
-#         except Exception as e:
-#             return JsonResponse({'respuesta': 'Inconveniente interno al procesar la solicitud.', 'error': str(e)}, status=400)
-#
-#     return JsonResponse({'error': 'Método no permitido'}, status=405)

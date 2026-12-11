@@ -10,7 +10,7 @@
 {% block content %}
 <div class="admin-menu-layout">
 
-    <!-- COLUMNA IZQUIERDA: LISTADOS DE PROMOCIONES Y PRODUCTOS -->
+    <!-- COLUMNA IZQUIERDA: LISTADOS DE PROMOCIONES, CATEGORÍAS Y PRODUCTOS -->
     <div>
         <!-- TABLA DE PROMOCIONES -->
         <section class="admin-card">
@@ -64,6 +64,54 @@
                     {% empty %}
                     <tr>
                         <td colspan="4" class="empty-cell">Aún no has creado promociones.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+
+        <!-- TABLA DE CATEGORÍAS DEL MENÚ -->
+        <section class="admin-card">
+            <h3>📂 Categorías del Menú (Total: {{ categorias|length }})</h3>
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>Orden</th>
+                        <th>Categoría</th>
+                        <th>Productos Asociados</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cat in categorias %}
+                    <tr>
+                        <td><strong>#{{ cat.orden }}</strong></td>
+                        <td><strong>{{ cat.nombre }}</strong></td>
+                        <td>
+                            <span class="cat-badge">{{ cat.productos.count }} producto(s)</span>
+                        </td>
+                        <td>
+                            <div class="action-group">
+                                <button type="button"
+                                        onclick="abrirModalEditarCategoria('{{ cat.id }}', '{{ cat.nombre|escapejs }}', '{{ cat.orden }}')"
+                                        class="btn-table btn-edit">
+                                    ✏️ Editar
+                                </button>
+                                <form method="POST"
+                                      action="{% url 'eliminar_categoria' cat.id %}"
+                                      style="display: inline;"
+                                      onsubmit="return confirm('⚠️ ATENCIÓN: Si eliminas la categoría «{{ cat.nombre|escapejs }}», también se eliminarán PERMANENTEMENTE sus {{ cat.productos.count }} producto(s) asociados.\n\n¿Deseas continuar?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn-table btn-delete">
+                                        🗑️ Eliminar
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="empty-cell">Aún no has creado categorías.</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -279,6 +327,28 @@
         </form>
     </div>
 </div>
+
+<!-- MODAL PARA EDITAR CATEGORÍA -->
+<div id="modalEditarCategoria" class="modal-overlay">
+    <div class="modal-box">
+        <h3>✏️ Editar Categoría</h3>
+        <form id="formEditarCategoria" method="POST">
+            {% csrf_token %}
+            <div class="admin-field">
+                <label>Nombre de la Categoría</label>
+                <input type="text" name="nombre" id="edit_cat_nombre" class="admin-input" required>
+            </div>
+            <div class="admin-field">
+                <label>Orden de aparición en menú</label>
+                <input type="number" name="orden" id="edit_cat_orden" class="admin-input" min="1" required>
+            </div>
+            <div class="modal-actions">
+                <button type="button" onclick="cerrarModalEditarCategoria()" class="btn-table btn-hidden">Cancelar</button>
+                <button type="submit" class="btn-table btn-submit-gold">💾 Guardar Cambios</button>
+            </div>
+        </form>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -294,6 +364,17 @@
 
     function cerrarModalEditar() {
         document.getElementById('modalEditar').style.display = 'none';
+    }
+
+    function abrirModalEditarCategoria(id, nombre, orden) {
+        document.getElementById('formEditarCategoria').action = `/editar-categoria/${id}/`;
+        document.getElementById('edit_cat_nombre').value = nombre;
+        document.getElementById('edit_cat_orden').value = orden || 1;
+        document.getElementById('modalEditarCategoria').style.display = 'flex';
+    }
+
+    function cerrarModalEditarCategoria() {
+        document.getElementById('modalEditarCategoria').style.display = 'none';
     }
 </script>
 {% endblock %}

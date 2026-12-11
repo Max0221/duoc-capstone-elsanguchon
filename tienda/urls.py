@@ -18,11 +18,13 @@ urlpatterns = [
     path('toggle-producto/<int:id>/', views.toggle_producto, name='toggle_producto'),
     path('editar-producto/<int:id>/', views.editar_producto, name='editar_producto'),
     path('crear-categoria/', views.crear_categoria, name='crear_categoria'),
+    path('editar-categoria/<int:id>/', views.editar_categoria, name='editar_categoria'),
+    path('eliminar-categoria/<int:id>/', views.eliminar_categoria, name='eliminar_categoria'),
     path('crear-promocion/', views.crear_promocion, name='crear_promocion'),
     path('toggle-promocion/<int:id>/', views.toggle_promocion, name='toggle_promocion'),
     path('eliminar-promocion/<int:id>/', views.eliminar_promocion, name='eliminar_promocion'),
-    
-    # API Chatbot Garzón Virtual con IA (Gemini 2.5 Flash-Lite)
+
+    # API Chatbot Garzón Virtual con IA
     path('api/chatbot/', views.chatbot_api, name='chatbot_api'),
 
     # Rutas de tienda y pago
@@ -38,7 +40,4 @@ urlpatterns = [
     path('api/configuracion-local/', views.api_configuracion_local, name='api_configuracion_local'),
     path('reporte-ventas/', views.reporte_ventas, name='reporte_ventas'),
     path('reporte-ventas/exportar/', views.exportar_reporte_excel, name='exportar_reporte_excel'),
-    
-    # Ruta alternativa comentada (unificada en /api/chatbot/)
-    # path('api/garzon-ia/', views.api_garzon_ia, name='api_garzon_ia'),
 ]
