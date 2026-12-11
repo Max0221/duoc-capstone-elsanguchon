@@ -5,6 +5,8 @@ import csv
 import json
 import os
 import threading
+import urllib.error
+import urllib.request
 from datetime import datetime, time, timedelta
 import mercadopago
 
@@ -28,11 +30,11 @@ from .models import Producto, Pedido, Categoria, Promocion, ConfiguracionLocal
 
 
 # ==============================================================================
-# 1. FUNCIONES AUXILIARES DE CORREO TRANSACCIONAL (BREVO SMTP)
+# 1. FUNCIONES AUXILIARES DE CORREO TRANSACCIONAL (BREVO API HTTP)
 # ==============================================================================
 
 def _enviar_correo_en_fondo(fn, pedido):
-    """Ejecuta el envío SMTP en un hilo daemon para no bloquear la respuesta HTTP."""
+    """Ejecuta el envío de correo en un hilo daemon para no bloquear la respuesta HTTP."""
     def _runner():
         try:
             fn(pedido)
@@ -40,6 +42,57 @@ def _enviar_correo_en_fondo(fn, pedido):
             print(f"Error correo en segundo plano pedido #{pedido.id}: {e}")
 
     threading.Thread(target=_runner, daemon=True).start()
+
+
+def _enviar_via_brevo_api(destinatario, asunto, cuerpo_texto):
+    """
+    Envía correos transaccionales vía API HTTPS de Brevo (puerto 443, compatible con Render).
+    Si no existe BREVO_API_KEY en entorno, usa send_mail como respaldo local.
+    """
+    api_key = getattr(settings, 'BREVO_API_KEY', None) or os.environ.get('BREVO_API_KEY')
+    remitente = (
+        getattr(settings, 'DEFAULT_FROM_EMAIL', None)
+        or os.environ.get('DEFAULT_FROM_EMAIL')
+        or 'sanguchon8@gmail.com'
+    )
+
+    if not api_key:
+        print("BREVO_API_KEY no configurada; intentando fallback SMTP...")
+        send_mail(
+            subject=asunto,
+            message=cuerpo_texto,
+            from_email=remitente,
+            recipient_list=[destinatario],
+            fail_silently=False,
+        )
+        return
+
+    payload = json.dumps({
+        "sender": {"name": "El Sanguchón 2.0", "email": remitente},
+        "to": [{"email": destinatario}],
+        "subject": asunto,
+        "textContent": cuerpo_texto,
+    }).encode("utf-8")
+
+    req = urllib.request.Request(
+        "https://api.brevo.com/v3/smtp/email",
+        data=payload,
+        headers={
+            "accept": "application/json",
+            "api-key": api_key,
+            "content-type": "application/json",
+        },
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            print(f"Correo enviado via Brevo API ({resp.status}) a {destinatario}")
+    except urllib.error.HTTPError as e:
+        detalle = e.read().decode("utf-8", errors="ignore")
+        print(f"Error HTTP Brevo API ({e.code}): {detalle}")
+    except Exception as e:
+        print(f"Error de red Brevo API: {e}")
 
 
 def enviar_comprobante_correo(pedido):
@@ -66,12 +119,10 @@ def enviar_comprobante_correo(pedido):
             f"Presenta este número de orden al retirar en el local. ¡Te esperamos!"
         )
 
-        send_mail(
-            subject=f"🍔 Comprobante Orden #{pedido.numero_orden} - El Sanguchón 2.0",
-            message=cuerpo,
-            from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@elsanguchon.cl'),
-            recipient_list=[pedido.correo_cliente],
-            fail_silently=True,
+        _enviar_via_brevo_api(
+            destinatario=pedido.correo_cliente,
+            asunto=f"🍔 Comprobante Orden #{pedido.numero_orden} - El Sanguchón 2.0",
+            cuerpo_texto=cuerpo,
         )
     except Exception as e:
         print(f"Error enviando correo del pedido #{pedido.numero_orden}: {e}")
@@ -96,12 +147,10 @@ def enviar_correo_pedido_listo(pedido):
             f"Acércate al mesón de entrega e indica tu número de orden. ¡Buen provecho!"
         )
 
-        send_mail(
-            subject=f"✅ ¡Tu Pedido #{pedido.numero_orden} está LISTO! - El Sanguchón",
-            message=cuerpo,
-            from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'sanguchon8@gmail.com'),
-            recipient_list=[pedido.correo_cliente],
-            fail_silently=True,
+        _enviar_via_brevo_api(
+            destinatario=pedido.correo_cliente,
+            asunto=f"✅ ¡Tu Pedido #{pedido.numero_orden} está LISTO! - El Sanguchón",
+            cuerpo_texto=cuerpo,
         )
     except Exception as e:
         print(f"Error enviando correo de pedido listo #{pedido.numero_orden}: {e}")
