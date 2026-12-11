@@ -4,6 +4,7 @@
 import csv
 import json
 import os
+import threading
 from datetime import datetime, time, timedelta
 import mercadopago
 
@@ -29,6 +30,17 @@ from .models import Producto, Pedido, Categoria, Promocion, ConfiguracionLocal
 # ==============================================================================
 # 1. FUNCIONES AUXILIARES DE CORREO TRANSACCIONAL (BREVO SMTP)
 # ==============================================================================
+
+def _enviar_correo_en_fondo(fn, pedido):
+    """Ejecuta el envío SMTP en un hilo daemon para no bloquear la respuesta HTTP."""
+    def _runner():
+        try:
+            fn(pedido)
+        except Exception as e:
+            print(f"Error correo en segundo plano pedido #{pedido.id}: {e}")
+
+    threading.Thread(target=_runner, daemon=True).start()
+
 
 def enviar_comprobante_correo(pedido):
     if not pedido.correo_cliente:
@@ -414,12 +426,10 @@ def procesar_pago(request):
                 "currency_id": "CLP"
             })
 
-        # Construye URLs dinámicas según el dominio activo (Render HTTPS o localhost)
         success_url = request.build_absolute_uri(reverse('exito')) + f"?external_reference={ref_externa}"
         failure_url = request.build_absolute_uri(reverse('fallo'))
         pending_url = request.build_absolute_uri(reverse('pendiente'))
 
-        # Mercado Pago exige HTTPS para auto_return; en producción (Render) usa el dominio público
         if 'onrender.com' in success_url and success_url.startswith('http://'):
             success_url = success_url.replace('http://', 'https://', 1)
             failure_url = failure_url.replace('http://', 'https://', 1)
@@ -451,24 +461,17 @@ def procesar_pago(request):
 
 @csrf_exempt
 def pago_exitoso(request):
-    """
-    Pantalla a la que vuelve el cliente automáticamente tras aprobarse el pago.
-    Resuelve el Pedido real de la base de datos y muestra su numero_orden (#AAMMDD-001).
-    """
     payment_id = request.GET.get('payment_id') or request.GET.get('collection_id')
     status = request.GET.get('status') or request.GET.get('collection_status')
     external_ref = request.GET.get('external_reference')
     pedido_actual = None
 
-    # 1. Buscar primero si ya fue confirmado por payment_id
     if payment_id and str(payment_id) != 'null':
         pedido_actual = Pedido.objects.filter(payment_id=str(payment_id)).first()
 
-    # 2. Buscar por external_reference (ORDEN-XX)
     if not pedido_actual and external_ref:
         pedido_actual = Pedido.objects.filter(payment_id=external_ref).first()
 
-        # Si aún figura pendiente_pago y llegó aprobado (o consultamos a Mercado Pago)
         if pedido_actual and pedido_actual.estado == 'pendiente_pago':
             pago_aprobado = (status == 'approved')
             mp_id_final = str(payment_id) if (payment_id and str(payment_id) != 'null') else None
@@ -489,7 +492,7 @@ def pago_exitoso(request):
                     pedido_actual.payment_id = mp_id_final
                 pedido_actual.estado = 'aceptado'
                 pedido_actual.save()
-                enviar_comprobante_correo(pedido_actual)
+                _enviar_correo_en_fondo(enviar_comprobante_correo, pedido_actual)
 
     return render(request, 'pago/exito.html', {
         'payment_id': payment_id if (payment_id and str(payment_id) != 'null') else (pedido_actual.payment_id if pedido_actual else ''),
@@ -663,60 +666,76 @@ def exportar_reporte_excel(request):
 
 @staff_member_required(login_url='login_usuario')
 def api_obtener_pedidos(request):
-    sdk = mercadopago.SDK(settings.MERCADOPAGO_ACCESS_TOKEN)
+    try:
+        if request.GET.get('sync_mp') == '1' and settings.MERCADOPAGO_ACCESS_TOKEN:
+            try:
+                sdk = mercadopago.SDK(settings.MERCADOPAGO_ACCESS_TOKEN)
+                pendientes = Pedido.objects.filter(estado='pendiente_pago')
+                for p in pendientes:
+                    if p.payment_id.startswith("ORDEN-"):
+                        busqueda = sdk.payment().search({
+                            "external_reference": p.payment_id,
+                            "status": "approved"
+                        })
+                        resultados = busqueda.get("response", {}).get("results", [])
+                        if resultados:
+                            pago_real = resultados[0]
+                            p.payment_id = str(pago_real["id"])
+                            p.estado = 'aceptado'
+                            p.save()
+                            _enviar_correo_en_fondo(enviar_comprobante_correo, p)
+            except Exception as mp_err:
+                print(f"Aviso sincronizando Mercado Pago en KDS: {mp_err}")
 
-    pendientes = Pedido.objects.filter(estado='pendiente_pago')
-    for p in pendientes:
-        if p.payment_id.startswith("ORDEN-"):
-            busqueda = sdk.payment().search({"external_reference": p.payment_id, "status": "approved"})
-            resultados = busqueda.get("response", {}).get("results", [])
-            if resultados:
-                pago_real = resultados[0]
-                p.payment_id = str(pago_real["id"])
-                p.estado = 'aceptado'
-                p.save()
-                enviar_comprobante_correo(p)
+        pedidos = Pedido.objects.filter(estado__in=['nuevo', 'aceptado']).order_by('fecha_creacion')
+        data = []
+        for p in pedidos:
+            data.append({
+                'id': p.id,
+                'numero_orden': p.numero_orden,
+                'numero_cliente': p.numero_cliente,
+                'payment_id': p.payment_id,
+                'productos': p.get_productos(),
+                'total': p.total,
+                'estado': p.estado,
+                'hora': timezone.localtime(p.fecha_creacion).strftime('%H:%M'),
+                'timestamp_creacion': int(p.fecha_creacion.timestamp() * 1000),
+                'comentarios': p.comentarios or '',
+                'tiempo_estimado': p.tiempo_estimado,
+            })
 
-    pedidos = Pedido.objects.filter(estado__in=['nuevo', 'aceptado']).order_by('fecha_creacion')
-    data = []
-    for p in pedidos:
-        data.append({
-            'id': p.id,
-            'numero_orden': p.numero_orden,
-            'numero_cliente': p.numero_cliente,
-            'payment_id': p.payment_id,
-            'productos': p.get_productos(),
-            'total': p.total,
-            'estado': p.estado,
-            'hora': timezone.localtime(p.fecha_creacion).strftime('%H:%M'),
-            'timestamp_creacion': int(p.fecha_creacion.timestamp() * 1000),
-            'comentarios': p.comentarios or '',
-            'tiempo_estimado': p.tiempo_estimado,
+        config = ConfiguracionLocal.obtener()
+        return JsonResponse({
+            'pedidos': data,
+            'estado_local': config.calcular_estado_operativo()
         })
-
-    config = ConfiguracionLocal.obtener()
-    return JsonResponse({
-        'pedidos': data,
-        'estado_local': config.calcular_estado_operativo()
-    })
+    except Exception as e:
+        print(f"Error en api_obtener_pedidos: {e}")
+        return JsonResponse({'error': 'Error interno al obtener pedidos'}, status=500)
 
 
 @csrf_exempt
 @staff_member_required(login_url='login_usuario')
 def cambiar_estado_pedido(request, pedido_id):
-    if request.method == 'POST':
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Método no permitido'}, status=405)
+
+    try:
         pedido = get_object_or_404(Pedido, id=pedido_id)
         estado_anterior = pedido.estado
-        body = json.loads(request.body)
+        body = json.loads(request.body or '{}')
         nuevo_estado = body.get('estado') or body.get('nuevo_estado') or 'completado'
+
         pedido.estado = nuevo_estado
         pedido.save()
 
         if nuevo_estado in ['listo', 'completado'] and estado_anterior not in ['listo', 'completado']:
-            enviar_correo_pedido_listo(pedido)
+            _enviar_correo_en_fondo(enviar_correo_pedido_listo, pedido)
 
         return JsonResponse({'status': 'ok', 'estado': pedido.estado})
-    return JsonResponse({'error': 'Método no permitido'}, status=405)
+    except Exception as e:
+        print(f"Error en cambiar_estado_pedido #{pedido_id}: {e}")
+        return JsonResponse({'error': 'Error interno al actualizar el pedido'}, status=500)
 
 
 @csrf_exempt
